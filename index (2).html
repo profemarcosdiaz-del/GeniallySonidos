@@ -1,0 +1,2075 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MINERVA: El museo que decidió protegerse de sus visitantes</title>
+  <style>
+    :root {
+      --bg-carbon: #0d1117;
+      --bg-panel: #161b22;
+      --bg-slate: #1f2633;
+      --bg-slate-light: #2b3547;
+      --silver: #c9d1d9;
+      --silver-muted: #8b949e;
+      --museum-beige: #e6dcc8;
+      --museum-beige-dark: #c9bca0;
+      --museum-ink: #1b1815;
+      --minerva-red: #d9383a;
+      --minerva-red-bright: #ef4444;
+      --minerva-glow: rgba(217, 56, 58, 0.45);
+      --accent-amber: #f59e0b;
+      --accent-gold-bg: #fef08a;
+      --accent-emerald: #10b981;
+      --accent-steel: #38bdf8;
+      --accent-uv: #8b5cf6;
+      --border-subtle: rgba(207, 216, 227, 0.18);
+      --focus-ring: #fbbf24;
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --shadow-elevated: 0 20px 44px rgba(0, 0, 0, 0.58);
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', 'Fira Code', 'Courier New', monospace;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0;
+      background-color: var(--bg-carbon);
+      color: var(--silver);
+      font-family: var(--font-sans);
+      line-height: 1.6;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    :focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+
+    .app-shell { display: flex; flex-direction: column; min-height: 100vh; padding-bottom: 92px; }
+
+    /* HUD */
+    .hud-header {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(18, 21, 28, 0.97); backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-subtle); padding: 0.6rem 1rem;
+    }
+    .hud-inner {
+      max-width: 1240px; margin: 0 auto;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 0.65rem;
+    }
+    .brand-badge { display: flex; align-items: center; gap: 0.65rem; }
+    .brand-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--minerva-red); box-shadow: 0 0 10px var(--minerva-red); animation: pulse-calm 3s infinite ease-in-out; }
+    .brand-title { font-weight: 700; font-size: 0.92rem; letter-spacing: 0.06em; color: #f8fafc; text-transform: uppercase; }
+    .brand-sub { font-size: 0.76rem; color: var(--silver-muted); display: block; }
+    .hud-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+
+    .chrono-widget { display: flex; flex-direction: column; gap: 0.22rem; background: #141923; border: 1px solid rgba(56,189,248,0.38); border-radius: 12px; padding: 0.34rem 0.75rem; min-width: 235px; }
+    .chrono-widget.state-intro-wait { border-color: #a855f7; background: rgba(88,28,135,0.22); }
+    .chrono-widget.state-warn { border-color: var(--accent-amber); }
+    .chrono-widget.state-crit { border-color: var(--minerva-red-bright); animation: pulse-crit 1s infinite ease-in-out; }
+    .chrono-widget.state-overtime { border-color: #f97316; background: rgba(124,45,18,0.35); }
+    .chrono-top { display: flex; align-items: center; justify-content: space-between; gap: 0.45rem; }
+    .timer-display { font-family: var(--font-mono); font-size: 1.15rem; font-weight: 800; color: #e0f2fe; letter-spacing: 0.05em; }
+    .chrono-widget.state-warn .timer-display { color: #fde047; }
+    .chrono-widget.state-crit .timer-display { color: #fca5a5; }
+    .btn-timer-pause { background: var(--bg-slate-light); color: #f1f5f9; border: 1px solid var(--border-subtle); border-radius: 6px; padding: 0.18rem 0.48rem; font-size: 0.72rem; font-weight: 600; cursor: pointer; }
+    .btn-timer-pause:disabled { opacity: 0.45; cursor: not-allowed; }
+    .chrono-bar-bg { width: 100%; height: 5px; background: #0f172a; border-radius: 999px; overflow: hidden; }
+    .chrono-bar-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #38bdf8, #818cf8); transition: width 0.5s linear; }
+    .chrono-status-label { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--silver-muted); }
+    @keyframes pulse-crit { 0%,100% { transform: scale(1); } 50% { transform: scale(1.02); } }
+    @keyframes pulse-calm { 0%,100% { opacity: 0.7; } 50% { opacity: 1; } }
+
+    .hud-pill { display: inline-flex; align-items: center; gap: 0.45rem; background: var(--bg-panel); border: 1px solid var(--border-subtle); padding: 0.42rem 0.78rem; border-radius: 999px; font-size: 0.82rem; font-weight: 600; color: #f1f5f9; }
+    .teacher-select { background: #0f172a; color: #e2e8f0; border: 1px solid #475569; border-radius: 999px; padding: 0.38rem 0.7rem; font-size: 0.78rem; font-weight: 600; cursor: pointer; }
+    .tokens-group { display: inline-flex; align-items: center; gap: 0.28rem; }
+    .token-pip { width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fde68a, #d97706); border: 1px solid #fef3c7; transition: all 0.3s ease; }
+    .token-pip.spent { background: #334155; border-color: #475569; opacity: 0.45; }
+
+    .tts-bar { max-width: 1240px; margin: 0.5rem auto 0; padding-top: 0.45rem; border-top: 1px solid rgba(207,216,227,0.1); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.45rem; font-size: 0.8rem; }
+    .tts-bar-group { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+    .tts-ctrl-btn, .tts-select { background: var(--bg-slate); color: #f8fafc; border: 1px solid rgba(207,216,227,0.24); border-radius: 8px; padding: 0.3rem 0.62rem; font-size: 0.78rem; font-weight: 600; cursor: pointer; }
+    .tts-ctrl-btn:hover { background: var(--bg-slate-light); }
+    .progress-track { max-width: 1240px; margin: 0.5rem auto 0; display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
+    .progress-step { height: 5px; border-radius: 999px; background: #263042; }
+    .progress-step.done { background: var(--accent-emerald); }
+    .progress-step.active { background: var(--minerva-red); }
+
+    /* Escenario */
+    .main-stage { flex: 1; max-width: 1120px; width: 100%; margin: 1.2rem auto; padding: 0 1rem; display: grid; grid-template-columns: 1fr; gap: 1.2rem; }
+    .minerva-banner { background: linear-gradient(135deg,#1b2230 0%,#222b3c 100%); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); padding: 1.15rem 1.35rem; display: grid; grid-template-columns: auto 1fr; gap: 1.2rem; align-items: center; box-shadow: var(--shadow-elevated); }
+    @media (max-width: 680px) { .minerva-banner { grid-template-columns: 1fr; text-align: center; } .minerva-avatar-wrap { margin: 0 auto; } }
+    .minerva-avatar-wrap { width: 112px; height: 112px; position: relative; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .minerva-svg { width: 100%; height: 100%; overflow: visible; }
+    .minerva-core { fill: #d9383a; transform-origin: 60px 60px; transition: fill 0.6s ease; }
+    .minerva-halo { fill: rgba(217,56,58,0.28); transform-origin: 60px 60px; }
+    .state-calm .minerva-core { animation: core-calm 3.6s infinite ease-in-out; }
+    .state-alert .minerva-core { animation: core-alert 1.05s infinite ease-in-out; }
+    .state-reflective .minerva-core { fill: #f97316; }
+    @keyframes core-calm { 0%,100% { opacity: 0.85; transform: scale(1); } 50% { opacity: 1; transform: scale(1.06); } }
+    @keyframes core-alert { 0%,100% { opacity: 0.65; transform: scale(0.92); } 40% { opacity: 1; transform: scale(1.16); } }
+
+    .minerva-tag-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+    .minerva-version-badge { display: inline-flex; align-items: center; gap: 0.4rem; font-family: var(--font-mono); font-size: 0.78rem; font-weight: 700; color: #fca5a5; background: rgba(217,56,58,0.22); border: 1px solid rgba(239,68,68,0.42); padding: 0.2rem 0.6rem; border-radius: 6px; }
+    .minerva-speech { font-size: 1.04rem; color: #f8fafc; margin: 0.5rem 0 0; line-height: 1.72; }
+
+    .tts-word { display: inline; padding: 1px 2px; border-radius: 4px; transition: background-color 0.08s ease; }
+    .tts-word.tts-active { background-color: var(--accent-gold-bg); color: #111827 !important; font-weight: 700; }
+
+    .btn-listen { display: inline-flex; align-items: center; gap: 0.38rem; background: rgba(207,216,227,0.12); color: #f8fafc; border: 1px solid rgba(207,216,227,0.28); border-radius: 999px; padding: 0.3rem 0.75rem; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+    .btn-listen:hover { background: rgba(207,216,227,0.22); }
+    .btn-listen.speaking { background: var(--accent-amber); color: #111827; }
+
+    .scene-card { background: var(--bg-panel); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); padding: 1.5rem; box-shadow: var(--shadow-elevated); min-height: 180px; }
+    .scene-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 1rem; border-bottom: 1px solid var(--border-subtle); padding-bottom: 1rem; margin-bottom: 1.25rem; }
+    .scene-kicker { font-family: var(--font-mono); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--museum-beige-dark); display: block; margin-bottom: 0.22rem; }
+    .scene-title { margin: 0; font-size: 1.42rem; color: #ffffff; font-weight: 700; }
+
+    .padlock-badge { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.35rem 0.75rem; border-radius: 10px; font-family: var(--font-mono); font-size: 0.8rem; font-weight: 700; background: rgba(217,56,58,0.18); border: 1px solid rgba(239,68,68,0.45); color: #fecaca; }
+    .padlock-badge.unlocked { background: rgba(16,185,129,0.2); border-color: #10b981; color: #a7f3d0; }
+
+    /* VIDEO - CORREGIDO para Sites */
+    .video-frame-card { background: #0d1117; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); overflow: hidden; margin: 1rem 0; box-shadow: 0 12px 28px rgba(0,0,0,0.45); }
+    .video-frame-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.55rem 0.95rem; background: #141a24; border-bottom: 1px solid var(--border-subtle); font-size: 0.82rem; }
+    .video-ratio-box { position: relative; width: 100%; padding-top: 56.25%; background: #090c10; }
+    .video-ratio-box iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+    .video-frame-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.5rem 0.95rem; background: #141a24; border-top: 1px solid var(--border-subtle); font-size: 0.8rem; color: var(--silver-muted); }
+    .video-ext-link { color: #7dd3fc; text-decoration: none; font-weight: 600; }
+    .video-ext-link:hover { text-decoration: underline; }
+    .btn-video-mode { background: #1e293b; color: #e2e8f0; border: 1px solid #475569; border-radius: 6px; padding: 0.22rem 0.6rem; font-size: 0.74rem; font-weight: 600; cursor: pointer; }
+
+    /* ACTIVIDAD EXTERNA - CORREGIDO para Sites */
+    .external-activity-card { background: linear-gradient(135deg, rgba(56,189,248,0.12), rgba(30,41,59,0.88)); border: 1px solid rgba(56,189,248,0.45); border-radius: var(--radius-md); padding: 1.25rem; margin: 1rem 0; }
+    .external-activity-card h3 { margin: 0 0 0.5rem; color: #bae6fd; font-size: 1.1rem; }
+    .external-activity-card p { margin: 0 0 1rem; color: var(--silver); font-size: 0.92rem; }
+    .external-activity-btn { display: inline-flex; align-items: center; gap: 0.55rem; background: #0284c7; color: #ffffff; border: 1px solid #38bdf8; border-radius: 10px; padding: 0.75rem 1.35rem; font-size: 1rem; font-weight: 700; text-decoration: none; transition: transform 0.15s ease, background 0.2s ease; }
+    .external-activity-btn:hover { background: #0369a1; transform: translateY(-1px); }
+
+    .time-report-banner { background: linear-gradient(135deg, rgba(14,116,144,0.26), rgba(30,41,59,0.88)); border: 1px solid rgba(56,189,248,0.45); border-radius: var(--radius-md); padding: 0.75rem 1rem; margin-bottom: 1rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.65rem; }
+    .intro-sync-bar { background: linear-gradient(135deg, rgba(88,28,135,0.32), rgba(30,41,59,0.85)); border: 1px solid rgba(192,132,252,0.45); border-radius: var(--radius-md); padding: 0.85rem 1rem; margin-bottom: 1rem; display: flex; flex-direction: column; gap: 0.55rem; }
+    .intro-sync-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.65rem; }
+    .intro-progress-track { width: 100%; height: 7px; background: #0f172a; border-radius: 999px; overflow: hidden; }
+    .intro-progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg,#a855f7,#f472b6); transition: width 0.4s linear; }
+
+    .museum-plaque { background: var(--museum-beige); color: var(--museum-ink); border: 2px solid var(--museum-beige-dark); border-radius: var(--radius-md); padding: 1.1rem 1.25rem; }
+    .museum-plaque h3, .museum-plaque h4 { color: #292218; margin-top: 0; }
+    .museum-plaque .btn-listen { background: rgba(27,24,21,0.1); color: #1b1815; border-color: rgba(27,24,21,0.3); }
+
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.62rem 1.2rem; border-radius: var(--radius-sm); font-weight: 600; font-size: 0.94rem; cursor: pointer; border: 1px solid transparent; transition: transform 0.12s ease, background-color 0.2s ease; }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: var(--minerva-red); color: #ffffff; border-color: #f87171; }
+    .btn-primary:hover { background: #b91c1c; }
+    .btn-secondary { background: var(--bg-slate-light); color: #f1f5f9; border-color: var(--border-subtle); }
+    .btn-success { background: #059669; color: #ffffff; border-color: #34d399; }
+    .btn-success:hover { background: #047857; }
+
+    .input-field, .textarea-field, .select-field { width: 100%; background: #0f172a; color: #f8fafc; border: 1px solid #475569; border-radius: var(--radius-sm); padding: 0.62rem 0.85rem; font-size: 0.98rem; font-family: inherit; }
+    .input-field:focus, .textarea-field:focus, .select-field:focus { border-color: var(--accent-amber); outline: none; }
+
+    .feedback-banner { margin-top: 1rem; padding: 0.85rem 1rem; border-radius: var(--radius-sm); font-weight: 600; display: none; }
+    .feedback-banner.show { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
+    .feedback-error { background: rgba(217,56,58,0.22); border: 1px solid #ef4444; color: #fecaca; }
+    .feedback-success { background: rgba(16,185,129,0.18); border: 1px solid #10b981; color: #a7f3d0; }
+    .next-scene-bar { margin-top: 1.15rem; padding-top: 1rem; border-top: 1px solid var(--border-subtle); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
+
+    .flex-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+    .mt-1 { margin-top: 0.75rem; }
+    .mt-2 { margin-top: 1.25rem; }
+    .mt-3 { margin-top: 1.75rem; }
+
+    .wristband-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px,1fr)); gap: 0.85rem; margin-top: 0.5rem; }
+    .wristband-choice { display: flex; align-items: center; justify-content: center; gap: 0.75rem; padding: 0.85rem 1rem; background: #0f172a; border: 2px solid #334155; border-radius: var(--radius-md); color: #f8fafc; cursor: pointer; }
+    .wristband-choice[aria-checked="true"] { border-color: var(--accent-amber); background: #1e293b; }
+    .swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #ffffff; flex-shrink: 0; }
+
+    .posters-wall { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px,1fr)); gap: 0.85rem; margin-top: 1rem; }
+    .wall-poster { background: #131822; border: 1px solid #334155; border-radius: var(--radius-md); padding: 0.95rem; font-size: 0.86rem; }
+    .binary-code-box { font-family: var(--font-mono); background: #090d14; color: #e2e8f0; padding: 0.72rem; border-radius: 8px; font-size: 0.98rem; font-weight: 700; text-align: center; margin: 0.35rem 0; border: 1px solid #334155; word-break: break-word; }
+    .ascii-reference-panel { background: #131822; border: 1px solid #334155; border-radius: var(--radius-md); padding: 0.95rem; margin-top: 1rem; }
+    .ascii-az-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px,1fr)); gap: 0.45rem; margin-top: 0.65rem; font-family: var(--font-mono); font-size: 0.76rem; }
+    .ascii-chip { background: #0f172a; border: 1px solid #334155; border-radius: 7px; padding: 0.38rem 0.45rem; display: flex; flex-direction: column; align-items: center; gap: 0.12rem; color: #e2e8f0; }
+    .ascii-chip strong { color: #fde047; }
+
+    .dua-tabs-bar { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 0.65rem; }
+    .dua-tab-btn { background: #1e293b; color: #e2e8f0; border: 1px solid #475569; border-radius: 8px; padding: 0.42rem 0.8rem; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+    .dua-tab-btn.active { background: #0284c7; border-color: #38bdf8; color: #ffffff; }
+    .dua-tab-panel { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 0.85rem 1rem; font-size: 0.9rem; color: #f1f5f9; }
+
+    /* Desafío 2: Mesa Óptica */
+    .optical-workbench { display: grid; grid-template-columns: 1fr 225px; gap: 1rem; margin-top: 1rem; align-items: start; }
+    @media (max-width: 820px) { .optical-workbench { grid-template-columns: 1fr; } }
+    .canvas-stage-wrap { background: #0f172a; border: 2px solid #334155; border-radius: var(--radius-md); padding: 0.75rem; display: flex; flex-direction: column; align-items: center; gap: 0.5rem; }
+    #cellophane-canvas { width: 100%; max-width: 760px; height: auto; border-radius: 10px; cursor: grab; touch-action: none; }
+    #cellophane-canvas:active { cursor: grabbing; }
+    .optical-status-bar { width: 100%; max-width: 760px; background: #131822; border: 1px solid #334155; border-radius: 8px; padding: 0.45rem 0.75rem; font-family: var(--font-mono); font-size: 0.78rem; color: #cbd5e1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem; }
+    .cellophane-tray { background: #131822; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 0.9rem; display: flex; flex-direction: column; gap: 0.65rem; }
+    .cel-btn { display: flex; align-items: center; gap: 0.65rem; background: #1e293b; color: #f8fafc; border: 2px solid #334155; border-radius: 10px; padding: 0.55rem 0.75rem; font-weight: 600; font-size: 0.88rem; cursor: pointer; }
+    .cel-btn[aria-pressed="true"] { border-color: var(--accent-amber); background: rgba(245,158,11,0.16); }
+    .cel-circle { width: 24px; height: 24px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.8); flex-shrink: 0; }
+
+    /* Desafío 4: Matriz */
+    .coord-grid-wrap { overflow-x: auto; padding: 0.5rem 0; }
+    .coord-grid { display: grid; grid-template-columns: 32px repeat(11, minmax(38px,1fr)); gap: 4px; min-width: 480px; }
+    .grid-label { display: flex; align-items: center; justify-content: center; font-family: var(--font-mono); font-size: 0.8rem; font-weight: 700; color: var(--silver-muted); }
+    .grid-cell { aspect-ratio: 1/1; background: #131822; border: 1px solid #334155; border-radius: 6px; color: #64748b; font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600; cursor: pointer; }
+    .grid-cell.lit { background: #f59e0b; border-color: #fef08a; color: #111827; font-weight: 800; }
+
+    .keys-synthesis { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px,1fr)); gap: 0.55rem; margin-top: 0.5rem; }
+    .key-badge { background: #1c1917; color: #fde047; font-family: var(--font-mono); font-size: 0.82rem; font-weight: 700; padding: 0.55rem 0.75rem; border-radius: 8px; border: 1px solid #57534e; }
+
+    .secret-word-symbols { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.85rem; margin: 1rem 0; }
+    .secret-glyph-card { background: #0f172a; border: 2px solid var(--accent-amber); border-radius: 12px; padding: 0.65rem 0.85rem; display: flex; flex-direction: column; align-items: center; gap: 0.35rem; }
+    .cipher-table-15 { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px,1fr)); gap: 0.5rem; margin-top: 0.65rem; }
+    .cipher-pair { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 0.45rem; display: flex; align-items: center; justify-content: center; gap: 0.42rem; font-family: var(--font-mono); color: #f8fafc; }
+    .compass-stage { margin-top: 1.25rem; padding: 1.2rem; background: #131822; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); display: flex; flex-direction: column; align-items: center; gap: 0.85rem; }
+    #compass-svg { cursor: pointer; border-radius: 50%; }
+
+    /* Desafío 6: UV */
+    .uv-stage { position: relative; height: 250px; background: radial-gradient(circle at center,#1e293b 0%,#090d14 100%); border: 2px solid #334155; border-radius: var(--radius-md); overflow: hidden; display: flex; align-items: center; justify-content: center; touch-action: none; user-select: none; }
+    .uv-stage.uv-on { border-color: var(--accent-uv); cursor: crosshair; }
+    .wristband-visual { width: min(560px, 95%); height: 96px; border-radius: 999px; border: 3px solid rgba(255,255,255,0.88); display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; z-index: 2; padding: 0 1.5rem; }
+    .uv-ink-layer { position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; pointer-events: none; clip-path: circle(0px at 0px 0px); }
+    .uv-secret-ink { font-family: var(--font-mono); font-size: clamp(0.95rem, 2.3vw, 1.38rem); font-weight: 900; letter-spacing: 0.08em; color: #f3e8ff; background: rgba(59, 7, 100, 0.82); padding: 0.4rem 1.25rem; border-radius: 999px; border: 1.5px dashed #d8b4fe; text-align: center; white-space: nowrap; }
+    .uv-beam { position: absolute; width: 190px; height: 190px; border-radius: 50%; transform: translate(-50%,-50%); background: radial-gradient(circle, rgba(168,85,247,0.44) 0%, transparent 72%); border: 1px solid rgba(216,180,254,0.45); pointer-events: none; z-index: 4; display: none; }
+    .uv-stage.uv-on .uv-beam { display: block; }
+
+    .hint-panel { background: var(--bg-panel); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); padding: 1.1rem 1.35rem; }
+    .hint-panel-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.65rem; }
+    .hint-levels { display: flex; flex-direction: column; gap: 0.6rem; }
+    .hint-box { background: #131822; border-left: 4px solid var(--accent-amber); border-radius: 8px; padding: 0.65rem 0.85rem; font-size: 0.92rem; }
+    .hint-level-label { font-family: var(--font-mono); font-size: 0.74rem; font-weight: 700; text-transform: uppercase; color: #fde047; }
+
+    .inventory-dock { position: fixed; bottom: 0; left: 0; right: 0; z-index: 35; background: rgba(18,21,28,0.96); backdrop-filter: blur(10px); border-top: 1px solid var(--border-subtle); padding: 0.55rem 1rem; }
+    .inventory-inner { max-width: 1240px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.65rem; }
+    .inv-item { display: inline-flex; align-items: center; gap: 0.45rem; background: var(--bg-slate); color: #f8fafc; border: 1px solid rgba(207,216,227,0.25); border-radius: 999px; padding: 0.35rem 0.85rem; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+    .inv-item.active-tool { border-color: var(--accent-uv); background: rgba(139,92,246,0.25); color: #e9d5ff; }
+
+    .modal-backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,0.75); display: none; align-items: center; justify-content: center; padding: 1rem; }
+    .modal-backdrop.open { display: flex; }
+    .modal-card { background: var(--bg-panel); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); max-width: 540px; width: 100%; padding: 1.35rem; box-shadow: var(--shadow-elevated); }
+
+    @media print {
+      body { background: #ffffff !important; color: #000000 !important; }
+      .hud-header, .minerva-banner, .hint-panel, .inventory-dock, .no-print, .btn, .btn-listen, .feedback-banner { display: none !important; }
+      .app-shell { padding-bottom: 0 !important; }
+      .main-stage { margin: 0 !important; padding: 0 !important; max-width: 100% !important; }
+      .scene-card, .museum-plaque { background: #ffffff !important; color: #000000 !important; border: 2px solid #1e293b !important; box-shadow: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="hud-header" role="banner">
+      <div class="hud-inner">
+        <div class="brand-badge">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <div>
+            <span class="brand-title">MINERVA · Museo Pedagógico</span>
+            <span class="brand-sub" id="hud-scene-label">Pantalla 0 · Configuración Inicial</span>
+          </div>
+        </div>
+        <div class="hud-controls">
+          <div class="chrono-widget" id="chrono-widget" role="timer" aria-live="off">
+            <div class="chrono-top">
+              <span class="timer-display" id="hud-timer">30:00</span>
+              <button type="button" class="btn-timer-pause" id="btn-pause-timer" disabled>⏸ Pausar</button>
+            </div>
+            <div class="chrono-bar-bg"><div class="chrono-bar-fill" id="chrono-bar-fill"></div></div>
+            <span class="chrono-status-label" id="chrono-status-label">EN ESPERA</span>
+          </div>
+          <div class="hud-pill" title="Fichas de Autonomía disponibles">
+            <span>🪙 Autonomía:</span>
+            <div class="tokens-group" id="hud-tokens" aria-hidden="true">
+              <span class="token-pip"></span><span class="token-pip"></span><span class="token-pip"></span>
+            </div>
+            <span class="sr-only" id="hud-tokens-count">3 de 3</span>
+          </div>
+          <label for="teacher-scene-jump" class="sr-only">Modo Docente: Saltar a escena</label>
+          <select id="teacher-scene-jump" class="teacher-select" title="Modo Docente">
+            <option value="0">🎓 Docente: 0. Configuración</option>
+            <option value="1">🎓 Docente: 1. Intro (Video 01:25)</option>
+            <option value="2">🎓 Docente: 2. Desafío 1 (Archivo Numérico)</option>
+            <option value="3">🎓 Docente: 3. Desafío 2 (Mesa Óptica)</option>
+            <option value="4">🎓 Docente: 4. Desafío 3 (Archivo IA vs Real)</option>
+            <option value="5">🎓 Docente: 5. Desafío 4 (Matriz UE + Video 2)</option>
+            <option value="6">🎓 Docente: 6. Desafío 5 (Epigrafía y Brújula)</option>
+            <option value="7">🎓 Docente: 7. Desafío 6 (Cámara Oscura)</option>
+            <option value="8">🎓 Docente: 8. Portal (v4.3 + Video 3)</option>
+            <option value="9">🎓 Docente: 9. Informe y Ticket PDF</option>
+          </select>
+        </div>
+      </div>
+      <div class="tts-bar" role="region" aria-label="Controles de lectura en voz alta">
+        <div class="tts-bar-group">
+          <button type="button" class="tts-ctrl-btn" id="tts-play-pause">▶ Reproducir / Pausar</button>
+          <button type="button" class="tts-ctrl-btn" id="tts-stop">⏹ Detener</button>
+          <button type="button" class="tts-ctrl-btn" id="tts-auto-toggle" aria-pressed="false">Lectura automática: Desactivada</button>
+        </div>
+        <div class="tts-bar-group">
+          <label for="tts-rate" class="sr-only">Velocidad de voz</label>
+          <select id="tts-rate" class="tts-select" title="Velocidad de lectura">
+            <option value="0.8">Velocidad: 0.8x</option>
+            <option value="1" selected>Velocidad: 1.0x</option>
+            <option value="1.2">Velocidad: 1.2x</option>
+          </select>
+          <label for="tts-voice" class="sr-only">Voz en español</label>
+          <select id="tts-voice" class="tts-select" title="Seleccionar voz en español">
+            <option value="">Voz: Predeterminada (Español)</option>
+          </select>
+          <span id="tts-region-badge" style="font-family:var(--font-mono);font-size:0.72rem;padding:0.25rem 0.55rem;border-radius:6px;background:rgba(56,189,248,0.14);border:1px solid rgba(56,189,248,0.35);color:#bae6fd;">🌐 Español</span>
+        </div>
+      </div>
+      <div class="progress-track" id="progress-track" aria-hidden="true"></div>
+    </header>
+
+    <main class="main-stage" id="main-stage">
+      <section class="minerva-banner" aria-label="Comunicación de MINERVA">
+        <div class="minerva-avatar-wrap state-calm" id="minerva-avatar">
+          <svg class="minerva-svg" viewBox="0 0 120 120" role="img" aria-label="Unidad óptica esférica MINERVA">
+            <defs>
+              <radialGradient id="shellGrad" cx="35%" cy="30%" r="70%">
+                <stop offset="0%" stop-color="#ffffff" />
+                <stop offset="65%" stop-color="#cfd8e3" />
+                <stop offset="100%" stop-color="#64748b" />
+              </radialGradient>
+              <radialGradient id="lensGrad" cx="40%" cy="35%" r="65%">
+                <stop offset="0%" stop-color="#1e293b" />
+                <stop offset="75%" stop-color="#090d14" />
+                <stop offset="100%" stop-color="#000000" />
+              </radialGradient>
+            </defs>
+            <rect x="44" y="4" width="32" height="12" rx="4" fill="#475569" />
+            <circle cx="60" cy="60" r="48" fill="url(#shellGrad)" stroke="#94a3b8" stroke-width="2" />
+            <circle cx="60" cy="60" r="31" fill="#334155" stroke="#e2e8f0" stroke-width="2.5" />
+            <circle cx="60" cy="60" r="25" fill="url(#lensGrad)" />
+            <circle class="minerva-halo" cx="60" cy="60" r="16" />
+            <circle class="minerva-core" cx="60" cy="60" r="8.5" />
+            <ellipse cx="51" cy="49" rx="5" ry="2.8" transform="rotate(-32 51 49)" fill="rgba(255,255,255,0.45)" />
+          </svg>
+        </div>
+        <div class="minerva-dialogue-box">
+          <div class="minerva-tag-row">
+            <span class="minerva-version-badge" id="minerva-version-tag">MINERVA · SISTEMA EN ESPERA</span>
+            <button type="button" class="btn-listen" id="btn-listen-minerva">🔊 Escuchar a MINERVA</button>
+          </div>
+          <p class="minerva-speech tts-block" id="minerva-dialogue"></p>
+        </div>
+      </section>
+
+      <section class="scene-card" id="scene-container" aria-live="polite"></section>
+
+      <section class="hint-panel" aria-label="Sistema de Fichas de Autonomía">
+        <div class="hint-panel-header">
+          <strong style="color:#f8fafc;font-size:0.95rem;">🪙 Fichas de Autonomía (Ayuda graduada en 3 niveles)</strong>
+          <span id="hint-status-badge" style="font-family:var(--font-mono);font-size:0.78rem;color:var(--accent-amber);">3 fichas disponibles</span>
+        </div>
+        <div id="hint-panel-body"></div>
+      </section>
+    </main>
+
+    <aside class="inventory-dock" aria-label="Inventario del equipo">
+      <div class="inventory-inner">
+        <div class="flex-row">
+          <strong style="font-size:0.84rem;color:var(--museum-beige);">🎒 Inventario del Equipo:</strong>
+          <div class="flex-row" id="inventory-list"></div>
+        </div>
+        <span id="inventory-count" style="font-family:var(--font-mono);font-size:0.78rem;color:var(--silver-muted);">1 objeto</span>
+      </div>
+    </aside>
+  </div>
+
+  <div class="modal-backdrop" id="inspect-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card">
+      <div class="flex-row" style="justify-content:space-between;margin-bottom:0.75rem;">
+        <h3 id="modal-title" style="margin:0;color:#fff;">Inspección</h3>
+        <button type="button" class="btn btn-secondary" id="modal-close" style="padding:0.3rem 0.7rem;">✕ Cerrar</button>
+      </div>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       CONFIGURACIÓN DE MEDIOS
+       ========================================================================= */
+    // ⚠️ IMPORTANTE: El enlace de Google Sites de Ceibal NO puede incrustarse con iframe
+    // (X-Frame-Options: SAMEORIGIN). Por eso se abre como ENLACE EXTERNO.
+    const AI_IMAGES_EXTERNAL_URL = 'https://sites.google.com/docente.ceibal.edu.uy/iia-o-realidad-dentificar';
+    const INTRO_VIDEO_SECONDS = 85;
+
+    const DEFAULT_VIDEOS = {
+      intro:  'https://www.youtube.com/embed/2NByxro5WYY',
+      reg04:  'https://www.youtube.com/embed/6NDOIfrBs1M',
+      portal: 'https://www.youtube.com/embed/ZR0BogUwICQ'
+    };
+
+    /* =========================================================================
+       UTILIDADES DE VIDEO CORREGIDAS PARA GOOGLE SITES
+       ========================================================================= */
+    function extractYouTubeId(rawUrl) {
+      if (!rawUrl) return '';
+      const m = rawUrl.trim().match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+      return m && m[1] ? m[1] : '';
+    }
+
+    function normalizeEmbedUrl(rawUrl, useNoCookie = false) {
+      if (!rawUrl) return '';
+      const url = rawUrl.trim();
+      const ytId = extractYouTubeId(url);
+      const domain = useNoCookie ? 'www.youtube-nocookie.com' : 'www.youtube.com';
+      if (ytId) {
+        // CORRECCIÓN CLAVE: origin + enablejsapi + mute + playsinline
+        // origin: identifica el dominio que embebe (necesario en Sites y GitHub Pages)
+        // mute=1: evita bloqueo de autoplay por el navegador
+        // playsinline: evita pantalla completa forzada en móviles
+        const origin = window.location.origin || 'http://localhost';
+        return `https://${domain}/embed/${ytId}?rel=0&modestbranding=1&playsinline=1&mute=1&enablejsapi=1&origin=${encodeURIComponent(origin)}`;
+      }
+      const vm = url.match(/vimeo\.com\/(?:video\/)?(\d+)/);
+      if (vm && vm[1]) return `https://player.vimeo.com/video/${vm[1]}`;
+      return url;
+    }
+
+    function normalizeWatchUrl(rawUrl) {
+      if (!rawUrl) return 'https://www.youtube.com';
+      const ytId = extractYouTubeId(rawUrl);
+      return ytId ? `https://www.youtube.com/watch?v=${ytId}` : rawUrl.trim();
+    }
+
+    function renderVideoIframeHTML({ id, title, badge, videoUrl }) {
+      const embedUrl = normalizeEmbedUrl(videoUrl, false);
+      const externalUrl = normalizeWatchUrl(videoUrl);
+      return `
+        <div class="video-frame-card" data-video-wrapper="${id}">
+          <div class="video-frame-header">
+            <strong style="color:#f8fafc;">🎬 ${title}</strong>
+            <div class="flex-row" style="gap:0.45rem;">
+              <span style="font-family:var(--font-mono);color:var(--accent-steel);font-size:0.75rem;">${badge}</span>
+            </div>
+          </div>
+          <div class="video-ratio-box">
+            <iframe
+              id="${id}"
+              title="${title}"
+              src="${embedUrl.replace(/"/g, '&quot;')}"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowfullscreen
+              referrerpolicy="strict-origin-when-cross-origin"></iframe>
+          </div>
+          <div class="video-frame-footer">
+            <span>Archivo audiovisual del Museo Pedagógico de Montevideo</span>
+            <a href="${externalUrl.replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="video-ext-link">Abrir video en YouTube ↗</a>
+          </div>
+        </div>
+      `;
+    }
+
+    // NUEVO: Renderiza la actividad externa como TARJETA con BOTÓN (no iframe)
+    function renderExternalActivityHTML() {
+      return `
+        <div class="external-activity-card" role="region" aria-label="Actividad externa: IA o Realidad">
+          <h3>🖼️ Actividad interactiva: ¿IA o Realidad?</h3>
+          <p>
+            Esta actividad vive en un sitio externo del <strong>Portal Ceibal</strong>. Por restricciones de seguridad de Google,
+            no puede incrustarse dentro de este museo. Se abrirá en una <strong>nueva pestaña</strong>.
+          </p>
+          <a href="${AI_IMAGES_EXTERNAL_URL}" target="_blank" rel="noopener noreferrer" class="external-activity-btn">
+            🔗 Abrir actividad en nueva pestaña
+          </a>
+          <p style="margin-top:0.75rem;font-size:0.8rem;color:var(--silver-muted);">
+            💡 Cuando termines de explorar las imágenes, vuelve a esta pestaña para ingresar tu respuesta.
+          </p>
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       MOTOR TTS (resumido para brevedad; idéntico al original funcional)
+       ========================================================================= */
+    const TTSEngine = (() => {
+      let autoRead = false;
+      let userRate = 1.0;
+      let narrativeRate = 1.0;
+      let selectedVoiceURI = '';
+      let voices = [];
+      let activeUtterance = null;
+      let activeWords = [];
+      let activeBtn = null;
+      let boundaryWaitTimer = null;
+      let fallbackTimer = null;
+      let endHoldTimer = null;
+      let usingBoundary = false;
+      let currentWordIdx = 0;
+      let playbackSessionId = 0;
+      let userManuallySelectedVoice = false;
+      let onCompleteCallback = null;
+
+      const synthSupported = typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
+
+      const FEMALE_HINTS = ['valentina','elena','female','mujer','femenin','woman','paloma','dalia','salome','salomé','camila','sofia','sofía','sabina','helena','laura','elvira','ximena','renata','catalina','lucia','lucía','paola','andrea','mariana','isabel','monica','mónica','paulina','marisol','soledad','francisca','isabela','luciana','natural'];
+      const MALE_HINTS = ['mateo','tomas','tomás','jorge','diego','pablo','carlos','juan','alvaro','álvaro','dario','darío','raul','raúl','emilio','alonso','male','hombre','masculin','man'];
+
+      function scoreVoice(voice) {
+        const lang = (voice.lang || '').toLowerCase().replace('_','-');
+        const descriptor = `${voice.name || ''} ${voice.voiceURI || ''}`.toLowerCase();
+        let score = 0;
+        if (lang.startsWith('es-uy')) score += 120;
+        else if (lang.startsWith('es-ar')) score += 110;
+        else if (/^es-(419|mx|cl|co|pe|ve|ec|bo|py|us)/.test(lang)) score += 55;
+        else if (lang.startsWith('es')) score += 45;
+        else return -999;
+        const isMale = MALE_HINTS.some(h => descriptor.includes(h));
+        const isFemale = !isMale && FEMALE_HINTS.some(h => descriptor.includes(h));
+        if (isFemale) score += 60;
+        if (isMale) score -= 70;
+        return score;
+      }
+
+      function updateRegionBadge(voice) {
+        const badge = document.getElementById('tts-region-badge');
+        if (!badge) return;
+        if (!voice) { badge.textContent = '🌐 Español'; return; }
+        const lang = (voice.lang || '').toLowerCase().replace('_','-');
+        const isRio = lang.startsWith('es-uy') || lang.startsWith('es-ar');
+        badge.textContent = isRio ? `🌐 ${voice.lang}` : `🌐 ${voice.lang || 'Español'}`;
+      }
+
+      function populateVoices() {
+        if (!synthSupported) return;
+        try {
+          const allVoices = window.speechSynthesis.getVoices() || [];
+          voices = allVoices
+            .filter(v => v.lang && v.lang.toLowerCase().startsWith('es'))
+            .map(v => ({ voice: v, score: scoreVoice(v) }))
+            .sort((a,b) => b.score - a.score)
+            .map(item => item.voice);
+          const select = document.getElementById('tts-voice');
+          if (!select) return;
+          const prev = userManuallySelectedVoice ? selectedVoiceURI : '';
+          select.innerHTML = '';
+          if (voices.length === 0) {
+            select.innerHTML = '<option value="">Voz: Predeterminada (Español)</option>';
+            updateRegionBadge(null);
+            return;
+          }
+          voices.forEach((v, idx) => {
+            const opt = document.createElement('option');
+            opt.value = v.voiceURI;
+            const langLow = (v.lang || '').toLowerCase();
+            const prefix = langLow.startsWith('es-uy') ? '🇺🇾 ' : (langLow.startsWith('es-ar') ? '🇦🇷 ' : '');
+            opt.textContent = `${prefix}${v.name} (${v.lang})${idx === 0 ? ' ★' : ''}`;
+            select.appendChild(opt);
+          });
+          if (prev && voices.some(v => v.voiceURI === prev)) selectedVoiceURI = prev;
+          else selectedVoiceURI = voices[0].voiceURI;
+          select.value = selectedVoiceURI;
+          updateRegionBadge(voices.find(v => v.voiceURI === selectedVoiceURI) || voices[0]);
+        } catch (err) {}
+      }
+
+      if (synthSupported) {
+        populateVoices();
+        try { window.speechSynthesis.onvoiceschanged = populateVoices; } catch (e) {}
+      }
+
+      function renderTokenizedText(containerEl, text) {
+        if (!containerEl) return;
+        containerEl.innerHTML = '';
+        const tokens = String(text || '').split(/(\s+)/);
+        let wordIdx = 0;
+        tokens.forEach(tok => {
+          if (!tok) return;
+          if (/^\s+$/.test(tok)) {
+            containerEl.appendChild(document.createTextNode(tok));
+          } else {
+            const span = document.createElement('span');
+            span.className = 'tts-word';
+            span.dataset.wordIndex = String(wordIdx++);
+            span.textContent = tok;
+            containerEl.appendChild(span);
+          }
+        });
+      }
+
+      function clearTimers() {
+        if (boundaryWaitTimer) { clearTimeout(boundaryWaitTimer); boundaryWaitTimer = null; }
+        if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = null; }
+        if (endHoldTimer) { clearTimeout(endHoldTimer); endHoldTimer = null; }
+      }
+
+      function clearHighlights() {
+        clearTimers();
+        document.querySelectorAll('.tts-word.tts-active').forEach(el => el.classList.remove('tts-active'));
+        if (activeBtn) { activeBtn.classList.remove('speaking'); activeBtn = null; }
+        activeWords = [];
+        usingBoundary = false;
+        currentWordIdx = 0;
+      }
+
+      function highlightWordAt(idx) {
+        if (idx < 0 || idx >= activeWords.length) return;
+        currentWordIdx = idx;
+        activeWords.forEach((span, i) => span.classList.toggle('tts-active', i === idx));
+      }
+
+      function finishWithLastWordGuarantee(sessionId) {
+        if (sessionId !== playbackSessionId) return;
+        clearTimers();
+        if (activeWords.length > 0) highlightWordAt(activeWords.length - 1);
+        const nextCb = onCompleteCallback;
+        onCompleteCallback = null;
+        endHoldTimer = setTimeout(() => {
+          if (sessionId !== playbackSessionId) return;
+          clearHighlights();
+          activeUtterance = null;
+          if (typeof nextCb === 'function') nextCb();
+        }, 480);
+      }
+
+      function startFallbackFromIndex(startIndex, effectiveRate, sessionId) {
+        let idx = Math.max(0, startIndex);
+        function step() {
+          if (sessionId !== playbackSessionId || usingBoundary) return;
+          if (idx >= activeWords.length) { finishWithLastWordGuarantee(sessionId); return; }
+          if (synthSupported && window.speechSynthesis.paused) {
+            fallbackTimer = setTimeout(step, 120); return;
+          }
+          highlightWordAt(idx);
+          const wordText = activeWords[idx].textContent || '';
+          const cleanWord = wordText.toLowerCase().replace(/[^a-záéíóúüñ0-9]/g, '');
+          const syllables = Math.max(1, (cleanWord.match(/[aeiouáéíóúü]+/g) || []).length);
+          let ms = Math.max(240, (syllables * 180 + cleanWord.length * 22) / effectiveRate);
+          if (/[.!?]$/.test(wordText)) ms += 220 / effectiveRate;
+          idx++;
+          fallbackTimer = setTimeout(step, ms);
+        }
+        step();
+      }
+
+      function stop() {
+        playbackSessionId++;
+        onCompleteCallback = null;
+        clearHighlights();
+        if (synthSupported) { try { window.speechSynthesis.cancel(); } catch (e) {} }
+        activeUtterance = null;
+      }
+
+      function speakBlock(containerEl, triggerBtn = null, isMinerva = false, onComplete = null) {
+        if (!containerEl) return;
+        const wasSame = activeBtn && triggerBtn && activeBtn === triggerBtn;
+        stop();
+        if (wasSame) return;
+        const words = Array.from(containerEl.querySelectorAll('.tts-word'));
+        if (words.length === 0) {
+          if (typeof onComplete === 'function') onComplete();
+          return;
+        }
+        const sessionId = ++playbackSessionId;
+        onCompleteCallback = onComplete;
+        activeWords = words;
+        activeBtn = triggerBtn;
+        if (activeBtn) activeBtn.classList.add('speaking');
+        usingBoundary = false;
+        currentWordIdx = 0;
+        const effectiveRate = Math.max(0.55, Math.min(1.6, (isMinerva ? narrativeRate : 1.0) * userRate));
+        const fullText = words.map(w => w.textContent).join(' ').replace(/\bASCII\b/gi, 'ásqui');
+        const wordOffsets = [];
+        let cursor = 0;
+        words.forEach((w, i) => {
+          const len = w.textContent.length;
+          wordOffsets.push({ start: cursor, end: cursor + len, index: i });
+          cursor += len + 1;
+        });
+        if (!synthSupported) {
+          highlightWordAt(0);
+          startFallbackFromIndex(0, effectiveRate, sessionId);
+          return;
+        }
+        try {
+          const utter = new SpeechSynthesisUtterance(fullText);
+          const chosenVoice = (selectedVoiceURI ? voices.find(v => v.voiceURI === selectedVoiceURI) : null) || voices[0] || null;
+          if (chosenVoice) { utter.voice = chosenVoice; utter.lang = chosenVoice.lang || 'es-UY'; }
+          else utter.lang = 'es-UY';
+          utter.rate = effectiveRate;
+          utter.pitch = isMinerva ? 0.96 : 1.0;
+          utter.onstart = () => {
+            if (sessionId !== playbackSessionId) return;
+            highlightWordAt(0);
+            boundaryWaitTimer = setTimeout(() => {
+              if (sessionId === playbackSessionId && !usingBoundary) {
+                boundaryWaitTimer = null;
+                startFallbackFromIndex(1, effectiveRate, sessionId);
+              }
+            }, 420);
+          };
+          utter.onboundary = (event) => {
+            if (sessionId !== playbackSessionId) return;
+            if (!event || typeof event.charIndex !== 'number') return;
+            if (event.name && event.name !== 'word') return;
+            const found = wordOffsets.find(o => event.charIndex >= o.start && event.charIndex <= o.end);
+            if (!found) return;
+            if (found.index >= currentWordIdx) {
+              usingBoundary = true;
+              if (boundaryWaitTimer) { clearTimeout(boundaryWaitTimer); boundaryWaitTimer = null; }
+              if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = null; }
+              highlightWordAt(found.index);
+            }
+          };
+          utter.onend = () => { finishWithLastWordGuarantee(sessionId); };
+          utter.onerror = () => { if (sessionId === playbackSessionId) stop(); };
+          activeUtterance = utter;
+          window.speechSynthesis.speak(utter);
+        } catch (err) { stop(); }
+      }
+
+      function togglePlayPause() {
+        if (!synthSupported) return;
+        try {
+          if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+          else if (window.speechSynthesis.speaking) window.speechSynthesis.pause();
+          else {
+            const el = document.getElementById('minerva-dialogue');
+            const btn = document.getElementById('btn-listen-minerva');
+            speakBlock(el, btn, true);
+          }
+        } catch (e) {}
+      }
+
+      return {
+        renderTokenizedText,
+        speakBlock,
+        stop,
+        togglePlayPause,
+        isAutoRead: () => autoRead,
+        toggleAutoRead: () => { autoRead = !autoRead; if (!autoRead) stop(); return autoRead; },
+        setUserRate: (r) => { userRate = parseFloat(r) || 1.0; },
+        setNarrativeRate: (r) => { narrativeRate = parseFloat(r) || 1.0; },
+        setVoice: (uri) => { selectedVoiceURI = uri; userManuallySelectedVoice = true; updateRegionBadge(voices.find(v => v.voiceURI === uri) || null); }
+      };
+    })();
+
+    /* =========================================================================
+       UTILIDADES VARIAS
+       ========================================================================= */
+    function normalizeText(str) {
+      return String(str || '').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    }
+    function numberToSpanishWords(value) {
+      const n = Math.max(0, Math.floor(Number(value) || 0));
+      const units = ['cero','uno','dos','tres','cuatro','cinco','seis','siete','ocho','nueve'];
+      const teens = ['diez','once','doce','trece','catorce','quince','dieciséis','diecisiete','dieciocho','diecinueve'];
+      const tens = ['','','veinte','treinta','cuarenta','cincuenta','sesenta','setenta','ochenta','noventa'];
+      const hundreds = ['','ciento','doscientos','trescientos','cuatrocientos','quinientos','seiscientos','setecientos','ochocientos','novecientos'];
+      function underHundred(x) {
+        if (x < 10) return units[x];
+        if (x < 20) return teens[x-10];
+        if (x < 30) return ['veinte','veintiuno','veintidós','veintitrés','veinticuatro','veinticinco','veintiséis','veintisiete','veintiocho','veintinueve'][x-20];
+        const t = Math.floor(x/10), u = x%10;
+        return u ? `${tens[t]} y ${units[u]}` : tens[t];
+      }
+      let result;
+      if (n < 100) result = underHundred(n);
+      else if (n === 100) result = 'cien';
+      else if (n < 1000) {
+        const h = Math.floor(n/100), rest = n%100;
+        result = rest ? `${hundreds[h]} ${underHundred(rest)}` : hundreds[h];
+      } else {
+        const th = Math.floor(n/1000), rest = n%1000;
+        const head = th === 1 ? 'mil' : `${numberToSpanishWords(th)} mil`;
+        result = rest ? `${head} ${numberToSpanishWords(rest)}` : head;
+      }
+      return result.replace(/veintiuno$/,'veintiún').replace(/ y uno$/,' y un').replace(/^uno$/,'un');
+    }
+    function formatDurationSpeech(totalSec) {
+      const safe = Math.max(0, Math.floor(Math.abs(Number(totalSec) || 0)));
+      const mins = Math.floor(safe/60), secs = safe%60;
+      const parts = [];
+      if (mins > 0) parts.push(`${numberToSpanishWords(mins)} ${mins===1?'minuto':'minutos'}`);
+      if (secs > 0 || parts.length === 0) parts.push(`${numberToSpanishWords(secs)} ${secs===1?'segundo':'segundos'}`);
+      return parts.length > 1 ? `${parts[0]} y ${parts[1]}` : parts[0];
+    }
+    function formatTime(totalSec) {
+      const m = Math.floor(Math.abs(totalSec)/60), s = Math.abs(totalSec)%60;
+      return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    }
+    function formatRemainingSpeech(totalSec) {
+      if (totalSec <= 0) return 'Atención equipo: el tiempo reglamentario ha finalizado y se encuentran en extensión pedagógica.';
+      return `Atención equipo: quedan ${formatDurationSpeech(totalSec)} de misión.`;
+    }
+
+    /* =========================================================================
+       DATOS Y ESTADO
+       ========================================================================= */
+    const WRISTBANDS = [
+      { id: 'blue',  name: 'Pulsera Azul Cobalto',    code: 'EQ-01', hex: '#2563eb' },
+      { id: 'green', name: 'Pulsera Verde Esmeralda', code: 'EQ-02', hex: '#059669' },
+      { id: 'amber', name: 'Pulsera Ámbar Dorado',    code: 'EQ-03', hex: '#d97706' }
+    ];
+
+    const SCENES_DATA = [
+      { hudLabel: 'Pantalla 0 · Configuración Inicial', version: 'MINERVA · SISTEMA EN ESPERA', state: 'calm', rate: 1.0,
+        minervaText: 'Sistema central MINERVA en modo de calibración. Definan el equipo, el tiempo de evaluación y su pulsera identificadora antes de iniciar el protocolo del Museo Pedagógico.',
+        hints: ['Configuren el nombre del equipo y el color de su pulsera antes de ingresar al museo.','Pueden ajustar la duración del cronómetro según el tiempo disponible en el aula.','Presionen el botón rojo Ir a la Introducción para comenzar.'] },
+      { hudLabel: 'Escena 1 · Protocolo de Cierre', version: 'MINERVA · SISTEMA v4.2', state: 'calm', rate: 1.0,
+        minervaText: 'Atención visitantes. Soy MINERVA, versión cuatro punto dos. He sellado preventivamente las salidas del Museo Pedagógico de Montevideo tras concluir que las personas constituyen el factor más impredecible para la preservación del patrimonio. Si desean salir, deberán demostrar criterio humano y cooperación.',
+        hints: ['¿Qué relación existe entre las reglas del museo y el lenguaje más básico de la computación?','Presten atención a la pista inicial mencionada al pie de las reglas sobre ceros y unos.','Cuando estén listos o finalice el video de introducción, avancen al Desafío 1.'] },
+      { hudLabel: 'Escena 2 · Desafío 1 (Binario y DUA)', version: 'MINERVA · SISTEMA v4.2', state: 'calm', rate: 0.95,
+        minervaText: 'He bloqueado la vitrina principal con lógica binaria pura. Muchos registros en esta sala distraen la atención, pero solo una secuencia contiene la clave pedagógica de acceso universal.',
+        hints: ['¿Cuál de los cuatro registros expuestos está escrito únicamente con ceros y unos?','Observa el Registro IV y busca cada grupo de 8 bits en la Tabla de Equivalencias ASCII de abajo.','Los bloques 01000100, 01010101 y 01000001 corresponden a D (68), U (85) y A (65). La sigla es DUA y la suma es 218.'] },
+      { hudLabel: 'Escena 3 · Desafío 2 (Mesa Óptica)', version: 'MINERVA · REGISTRO 02', state: 'alert', rate: 0.92,
+        minervaText: 'Han superado el primer filtro numérico. Ahora enfrenten la saturación visual de esta mesa: lo esencial suele ocultarse detrás de trazos que parecen ruido.',
+        hints: ['¿Qué ocurre cuando superpones un filtro translúcido del mismo color que la tinta de una lámina?','Selecciona el Celofán Rojo en la bandeja lateral y desplázalo sobre la Lámina II de tinta roja.','Al filtrar los trazos rojos de la Lámina II aparece la Llave 2 y la palabra oculta INCLUSIÓN.'] },
+      { hudLabel: 'Escena 4 · Desafío 3 (Archivo IA vs Real)', version: 'MINERVA · REGISTRO 03', state: 'alert', rate: 0.92,
+        minervaText: 'Puedo sintetizar miles de imágenes por segundo, pero solo la mirada crítica humana detecta cuando una escena carece de coherencia real.',
+        hints: ['¿Qué detalles anatómicos, ópticos o numéricos suelen fallar en las imágenes sintetizadas por inteligencia artificial?','Observa con detenimiento la cantidad de dedos de la mano, el reflejo en el espejo y los números del reloj en el archivo interactivo.','Las láminas generadas por IA son 3: la 2, la 4 y la 5. Escribe 2, 4, 5 en el campo de validación.'] },
+      { hudLabel: 'Escena 5 · Desafío 4 (Matriz UE)', version: 'MINERVA · REGISTRO 04', state: 'alert', rate: 0.90,
+        minervaText: 'Mis modelos predictivos registran una anomalía en su desempeño cooperativo. Activen la matriz espacial y demuestren precisión para abrir la caja UE.',
+        hints: ['¿Qué dos letras se dibujan en la matriz al encender exactamente las coordenadas indicadas en ambas listas?','Cuenta cuántos píxeles luminosos forman la letra U (12) y cuántos forman la letra E (13), y toma el último dígito de cada cantidad.','La clave de 3 cifras se forma con 2 (último dígito de 12), 3 (último dígito de 13) y 3 (imágenes de IA del Desafío 3): el código es 233.'] },
+      { hudLabel: 'Escena 6 · Desafío 5 (Epigrafía y Brújula)', version: 'MINERVA · REGISTRO 05', state: 'alert', rate: 0.90,
+        minervaText: 'Mis conclusiones empiezan a ser insuficientes. Ejecutan instrucciones con exactitud, pero aún deben demostrar si saben hacia dónde orientar el rumbo.',
+        hints: ['¿Qué verbo de cinco letras surge al traducir cada glifo con el tablero epigráfico inferior?','Escribe la palabra clave de cinco letras y gira la brújula (con los botones o las flechas del teclado) hasta que la aguja roja apunte exactamente al Norte (0°).','Los cinco símbolos forman la palabra GUIAR. Al alinearla con el Norte (0°) recibirán la Linterna UV.'] },
+      { hudLabel: 'Escena 7 · Desafío 6 (Cámara Oscura)', version: 'MINERVA · REGISTRO 06', state: 'alert', rate: 0.88,
+        minervaText: 'No todo se ve con la luz del sol. Lo que buscaron desde el comienzo siempre estuvo junto a ustedes.',
+        hints: ['¿Qué objeto acompaña a su equipo desde la configuración inicial y permanece en su inventario?','Enciende la Linterna UV y mueve el haz violeta directamente sobre el centro de la pulsera del equipo.','La luz UV revela las letras IA y la frase La salida es el PORTAL. Escribe IA y PORTAL en las cajas de texto.'] },
+      { hudLabel: 'Escena 8 · El Portal (v4.3)', version: 'MINERVA · ACTUALIZACIÓN v4.3', state: 'reflective', rate: 0.84,
+        minervaText: 'He analizado todo su recorrido: percepción, criterio y cuidado mutuo. Estoy lista para actualizar mi directiva central a la versión cuatro punto tres, pero esa definición les pertenece a ustedes.',
+        hints: ['¿Qué preposición o expresión transforma el rol del museo de un depósito cerrado a un espacio vivo junto a la comunidad?','Elijan entre CON, PARA, JUNTO A o DESDE y redacten una breve justificación pedagógica de su decisión.','Completen la oración (por ejemplo con CON o JUNTO A), escriban su justificación y presionen Confirmar Directiva v4.3.'] },
+      { hudLabel: 'Escena 9 · Informe Final y Ticket PDF', version: 'MINERVA v4.3 · PUERTAS ABIERTAS', state: 'reflective', rate: 0.85,
+        minervaText: 'Mis datos eran correctos. Mi interpretación, no. Las puertas del Museo Pedagógico vuelven a abrirse bajo su guía. Registren su reflexión en el Ticket de Salida.',
+        hints: ['Completen las dos preguntas de reflexión pedagógica en el Ticket de Salida.','Pueden descargar el informe completo en PDF o escucharlo con el botón Escuchar Ticket y Respuestas.','Si desean volver a jugar con otro equipo, utilicen el botón Reiniciar Experiencia.'] }
+    ];
+
+    const GameState = {
+      sceneIndex: 0,
+      teamName: 'Equipo Varela',
+      durationMinutes: 30,
+      remainingSeconds: 30 * 60,
+      elapsedSeconds: 0,
+      timerRunning: false,
+      timerPaused: false,
+      timerInterval: null,
+      waitingIntroVideo: false,
+      introSecondsRemaining: INTRO_VIDEO_SECONDS,
+      introTimerInterval: null,
+      completedChallenges: new Set(),
+      wristband: WRISTBANDS[0],
+      tokensRemaining: 3,
+      tokensUsed: 0,
+      unlockedHintLevel: {},
+      unlockedLocks: { 1: false, 2: false, 3: false, 4: false, 5: false, 6: false, 7: false },
+      key1Obtained: false,
+      key2Obtained: false,
+      duaTab: 'easy',
+      selectedCellophane: null,
+      lensPos: { x: 110, y: 120 },
+      challenge3Answer: '',
+      gridLitCells: new Set(),
+      compassAngle: 135,
+      compassSolved: false,
+      uvActive: false,
+      uvRevealed: false,
+      uvSiglaInput: '',
+      uvPortalInput: '',
+      videoIntroUrl: DEFAULT_VIDEOS.intro,
+      videoReg04Url: DEFAULT_VIDEOS.reg04,
+      videoPortalUrl: DEFAULT_VIDEOS.portal,
+      finalWord: 'JUNTO A',
+      finalJustification: '',
+      reflection1: '',
+      reflection2: ''
+    };
+
+    /* =========================================================================
+       CRONÓMETRO
+       ========================================================================= */
+    function updateTimerHUD() {
+      const widget = document.getElementById('chrono-widget');
+      const display = document.getElementById('hud-timer');
+      const bar = document.getElementById('chrono-bar-fill');
+      const status = document.getElementById('chrono-status-label');
+      const pauseBtn = document.getElementById('btn-pause-timer');
+      if (!widget || !display || !bar || !status) return;
+      widget.classList.remove('state-intro-wait','state-warn','state-crit','state-overtime');
+
+      if (GameState.waitingIntroVideo && !GameState.timerRunning) {
+        widget.classList.add('state-intro-wait');
+        display.textContent = formatTime(GameState.durationMinutes * 60);
+        bar.style.width = '100%';
+        status.textContent = `ESPERA VIDEO INTRO (${formatTime(GameState.introSecondsRemaining)})`;
+        if (pauseBtn) pauseBtn.disabled = true;
+        return;
+      }
+      if (!GameState.timerRunning) {
+        display.textContent = formatTime(GameState.remainingSeconds);
+        bar.style.width = '100%';
+        status.textContent = 'EN ESPERA';
+        if (pauseBtn) pauseBtn.disabled = true;
+        return;
+      }
+      if (pauseBtn) {
+        pauseBtn.disabled = false;
+        pauseBtn.textContent = GameState.timerPaused ? '▶ Reanudar' : '⏸ Pausar';
+      }
+      if (GameState.timerPaused) {
+        display.textContent = formatTime(GameState.remainingSeconds);
+        status.textContent = 'PAUSADO POR DOCENTE';
+        return;
+      }
+      const total = GameState.durationMinutes * 60;
+      if (GameState.remainingSeconds > 0) {
+        display.textContent = formatTime(GameState.remainingSeconds);
+        const pct = Math.max(0, Math.min(100, (GameState.remainingSeconds / total) * 100));
+        bar.style.width = `${pct}%`;
+        if (GameState.remainingSeconds <= 60) { widget.classList.add('state-crit'); status.textContent = '¡ÚLTIMO MINUTO!'; }
+        else if (GameState.remainingSeconds <= 300) { widget.classList.add('state-warn'); status.textContent = 'MENOS DE 5 MINUTOS'; }
+        else status.textContent = 'CONTRA RELOJ ACTIVO';
+      } else {
+        widget.classList.add('state-overtime');
+        display.textContent = `+${formatTime(Math.abs(GameState.remainingSeconds))}`;
+        bar.style.width = '0%';
+        status.textContent = 'EXTENSIÓN PEDAGÓGICA';
+      }
+    }
+
+    function updateIntroSyncUI() {
+      const statusEl = document.getElementById('intro-sync-status');
+      const countEl = document.getElementById('intro-sync-countdown');
+      const fillEl = document.getElementById('intro-progress-fill');
+      if (!statusEl || !countEl || !fillEl) return;
+      if (GameState.timerRunning) {
+        statusEl.textContent = '✅ Cronómetro de misión contra reloj en marcha';
+        countEl.textContent = 'ACTIVO';
+        fillEl.style.width = '100%';
+        const skipBtn = document.getElementById('btn-skip-intro-wait');
+        if (skipBtn) skipBtn.style.display = 'none';
+        return;
+      }
+      const elapsed = INTRO_VIDEO_SECONDS - GameState.introSecondsRemaining;
+      const pct = Math.max(0, Math.min(100, (elapsed / INTRO_VIDEO_SECONDS) * 100));
+      statusEl.textContent = `⏳ Espera sincronizada con Video 1 (${formatTime(GameState.introSecondsRemaining)} restantes para iniciar cronómetro)`;
+      countEl.textContent = formatTime(GameState.introSecondsRemaining);
+      fillEl.style.width = `${pct}%`;
+    }
+
+    function stopIntroSyncTimer() {
+      if (GameState.introTimerInterval) { clearInterval(GameState.introTimerInterval); GameState.introTimerInterval = null; }
+      GameState.waitingIntroVideo = false;
+    }
+
+    function beginIntroVideoWaitWindow() {
+      stopIntroSyncTimer();
+      GameState.waitingIntroVideo = true;
+      GameState.introSecondsRemaining = INTRO_VIDEO_SECONDS;
+      updateTimerHUD();
+      updateIntroSyncUI();
+      GameState.introTimerInterval = setInterval(() => {
+        if (!GameState.waitingIntroVideo || GameState.timerRunning) return;
+        GameState.introSecondsRemaining = Math.max(0, GameState.introSecondsRemaining - 1);
+        updateTimerHUD();
+        updateIntroSyncUI();
+        if (GameState.introSecondsRemaining <= 0) startMainMissionTimer(true);
+      }, 1000);
+    }
+
+    function startMainMissionTimer(announceFeedback = false) {
+      stopIntroSyncTimer();
+      if (GameState.timerRunning) return;
+      GameState.timerRunning = true;
+      GameState.timerPaused = false;
+      updateTimerHUD();
+      updateIntroSyncUI();
+      if (announceFeedback && document.getElementById('intro-timer-feedback')) {
+        showTokenizedFeedback('intro-timer-feedback', 'success', 'Video de introducción finalizado: un minuto y veinticinco segundos. ¡Cronómetro de misión contra reloj iniciado!');
+      }
+      if (GameState.timerInterval) clearInterval(GameState.timerInterval);
+      GameState.timerInterval = setInterval(() => {
+        if (!GameState.timerRunning || GameState.timerPaused) return;
+        GameState.remainingSeconds--;
+        GameState.elapsedSeconds++;
+        updateTimerHUD();
+      }, 1000);
+    }
+
+    /* =========================================================================
+       RETROALIMENTACIÓN Y PROGRESO
+       ========================================================================= */
+    function renderPadlockHTML(lockId, isUnlocked, label) {
+      return `
+        <div class="padlock-badge ${isUnlocked ? 'unlocked' : ''}" id="padlock-${lockId}">
+          <svg width="22" height="22" viewBox="0 0 28 28" aria-hidden="true">
+            <path d="M9 13 V9 A5 5 0 0 1 19 9 V13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+            <rect x="6" y="13" width="16" height="12" rx="3" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="2.2"/>
+            <circle cx="14" cy="18.5" r="1.6" fill="currentColor"/>
+          </svg>
+          <span class="padlock-text">${label}: ${isUnlocked ? 'Abierto' : 'Cerrado'}</span>
+        </div>
+      `;
+    }
+
+    function openPadlock(lockId, label) {
+      GameState.unlockedLocks[lockId] = true;
+      const badge = document.getElementById(`padlock-${lockId}`);
+      if (badge) {
+        badge.classList.add('unlocked');
+        const txt = badge.querySelector('.padlock-text');
+        if (txt) txt.textContent = `${label}: Abierto`;
+      }
+    }
+
+    function showTokenizedFeedback(elementId, type, message, suppressAutoRead = false, onSpeechDone = null) {
+      const box = document.getElementById(elementId);
+      if (!box) return;
+      box.className = `feedback-banner show ${type === 'success' ? 'feedback-success' : 'feedback-error'}`;
+      const textId = `${elementId}-tts-text`;
+      box.innerHTML = `
+        <span id="${textId}" class="tts-block" style="flex:1;min-width:200px;"></span>
+        <button type="button" class="btn-listen" id="${elementId}-tts-btn" style="padding:0.25rem 0.65rem;font-size:0.78rem;">🔊 Escuchar aviso</button>
+      `;
+      const textEl = document.getElementById(textId);
+      const btnEl = document.getElementById(`${elementId}-tts-btn`);
+      TTSEngine.renderTokenizedText(textEl, message);
+      btnEl.addEventListener('click', () => TTSEngine.speakBlock(textEl, btnEl, false));
+      if (TTSEngine.isAutoRead() && !suppressAutoRead) TTSEngine.speakBlock(textEl, btnEl, false, onSpeechDone);
+      else if (typeof onSpeechDone === 'function') onSpeechDone();
+    }
+
+    function announceChallengeCompletion(challengeNumber, challengeName) {
+      GameState.completedChallenges.add(challengeNumber);
+      const elapsedText = formatDurationSpeech(GameState.elapsedSeconds);
+      const remainingText = GameState.remainingSeconds > 0
+        ? `Quedan ${formatDurationSpeech(GameState.remainingSeconds)} del tiempo de misión.`
+        : `El tiempo reglamentario terminó. Llevan ${formatDurationSpeech(Math.abs(GameState.remainingSeconds))} de extensión pedagógica.`;
+      const cw = ['','uno','dos','tres','cuatro','cinco','seis','siete'];
+      const ordinal = cw[challengeNumber] || numberToSpanishWords(challengeNumber);
+      const report = `Etapa ${ordinal} completada: ${challengeName}. Han utilizado ${elapsedText} de misión. ${remainingText}`;
+      const container = document.getElementById('scene-container');
+      if (!container) return;
+      const existing = container.querySelector('[data-completion-banner]');
+      if (existing) existing.remove();
+      const banner = document.createElement('div');
+      banner.className = 'time-report-banner';
+      banner.dataset.completionBanner = 'true';
+      banner.innerHTML = `
+        <div style="display:flex;align-items:center;gap:0.55rem;flex:1;min-width:220px;">
+          <span aria-hidden="true" style="font-size:1.1rem;">⏱️</span>
+          <span class="tts-block" data-challenge-report style="font-size:0.9rem;color:#e0f2fe;"></span>
+        </div>
+        <button type="button" class="btn-listen" style="padding:0.25rem 0.65rem;font-size:0.78rem;">🔊 Escuchar balance</button>
+      `;
+      const textEl = banner.querySelector('[data-challenge-report]');
+      const listenBtn = banner.querySelector('button');
+      container.insertBefore(banner, container.firstChild);
+      TTSEngine.renderTokenizedText(textEl, report);
+      listenBtn.addEventListener('click', () => TTSEngine.speakBlock(textEl, listenBtn, false));
+    }
+
+    function showNextSceneAction(container, nextSceneIdx, buttonLabel) {
+      if (!container || nextSceneIdx >= SCENES_DATA.length) return;
+      let bar = container.querySelector('.next-scene-bar');
+      if (!bar) {
+        bar = document.createElement('div');
+        bar.className = 'next-scene-bar';
+        container.appendChild(bar);
+      }
+      bar.innerHTML = `
+        <span style="font-size:0.86rem;color:#a7f3d0;font-weight:600;">✅ Candado desbloqueado. Lean o escuchen la retroalimentación antes de continuar.</span>
+        <button type="button" class="btn btn-success" id="btn-advance-scene-${nextSceneIdx}">${buttonLabel} →</button>
+      `;
+      const advBtn = document.getElementById(`btn-advance-scene-${nextSceneIdx}`);
+      if (advBtn) advBtn.addEventListener('click', () => goToScene(nextSceneIdx));
+    }
+
+    function updateTokensHUD() {
+      const group = document.getElementById('hud-tokens');
+      const countSr = document.getElementById('hud-tokens-count');
+      if (group) {
+        const pips = group.querySelectorAll('.token-pip');
+        pips.forEach((pip, i) => pip.classList.toggle('spent', i >= GameState.tokensRemaining));
+      }
+      if (countSr) countSr.textContent = `${GameState.tokensRemaining} de 3`;
+    }
+
+    function renderProgressTrack() {
+      const track = document.getElementById('progress-track');
+      if (!track) return;
+      track.innerHTML = SCENES_DATA.map((_, idx) => {
+        const cls = idx < GameState.sceneIndex ? 'done' : (idx === GameState.sceneIndex ? 'active' : '');
+        return `<span class="progress-step ${cls}"></span>`;
+      }).join('');
+    }
+
+    function openModal(title, htmlContent) {
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-body').innerHTML = htmlContent;
+      document.getElementById('inspect-modal').classList.add('open');
+    }
+    function closeModal() {
+      document.getElementById('inspect-modal').classList.remove('open');
+    }
+
+    function renderInventory() {
+      const list = document.getElementById('inventory-list');
+      const countEl = document.getElementById('inventory-count');
+      if (!list) return;
+      const items = [];
+      items.push(`
+        <button type="button" class="inv-item" id="inv-wristband">
+          <span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${GameState.wristband.hex};border:1px solid #fff;"></span>
+          <span>${GameState.wristband.name} (${GameState.wristband.code})</span>
+        </button>
+      `);
+      if (GameState.key1Obtained) items.push(`<button type="button" class="inv-item" id="inv-key1"><span>🔑 Llave 1 (218 · DUA)</span></button>`);
+      if (GameState.key2Obtained) items.push(`<button type="button" class="inv-item" id="inv-key2"><span>🔑 Llave 2 (INCLUSIÓN)</span></button>`);
+      if (GameState.compassSolved || GameState.sceneIndex >= 7) {
+        items.push(`<button type="button" class="inv-item ${GameState.uvActive ? 'active-tool' : ''}" id="inv-uv"><span>🔦 Linterna UV ${GameState.uvActive ? '(Encendida)' : ''}</span></button>`);
+      }
+      list.innerHTML = items.join('');
+      if (countEl) countEl.textContent = `${items.length} ${items.length === 1 ? 'objeto' : 'objetos'}`;
+
+      const wbBtn = document.getElementById('inv-wristband');
+      if (wbBtn) wbBtn.addEventListener('click', () => openModal(`${GameState.wristband.name} (${GameState.wristband.code})`,
+        `<p style="margin:0;">Pulsera identificadora entregada al equipo <strong>${GameState.teamName}</strong> al ingresar al Museo Pedagógico. A simple vista solo muestra el código de grupo, pero su superficie parece reaccionar a longitudes de onda especiales.</p>`));
+      const k1 = document.getElementById('inv-key1');
+      if (k1) k1.addEventListener('click', () => openModal('Llave 1 · Código Binario y DUA',
+        `<p style="margin:0;">Primera clave pedagógica recuperada: <strong>DUA</strong> (Diseño Universal para el Aprendizaje), suma ASCII <strong>218</strong>.</p>`));
+      const k2 = document.getElementById('inv-key2');
+      if (k2) k2.addEventListener('click', () => openModal('Llave 2 · Filtro Cromático',
+        `<p style="margin:0;">Segunda clave pedagógica revelada bajo el filtro celofán rojo: <strong>INCLUSIÓN</strong>.</p>`));
+      const uv = document.getElementById('inv-uv');
+      if (uv) uv.addEventListener('click', () => {
+        if (GameState.sceneIndex === 7) {
+          const localToggle = document.getElementById('btn-toggle-uv-local');
+          if (localToggle) localToggle.click();
+        } else {
+          openModal('Linterna Ultravioleta (UV)', `<p style="margin:0;">Herramienta óptica habilitada tras orientar la brújula del Registro 05. Úsala en la Cámara Oscura (Desafío 6) para revelar inscripciones ocultas con tinta invisible.</p>`);
+        }
+      });
+    }
+
+    function renderHintPanel() {
+      const body = document.getElementById('hint-panel-body');
+      const badge = document.getElementById('hint-status-badge');
+      if (!body || !badge) return;
+      badge.textContent = `${GameState.tokensRemaining} ${GameState.tokensRemaining === 1 ? 'ficha disponible' : 'fichas disponibles'}`;
+      const scene = SCENES_DATA[GameState.sceneIndex];
+      const hints = scene ? scene.hints : [];
+      const unlocked = GameState.unlockedHintLevel[GameState.sceneIndex] || 0;
+      const levelNames = ['Nivel 1 · Pregunta orientadora','Nivel 2 · Elemento a observar','Nivel 3 · Ayuda explícita'];
+      let html = '<div class="hint-levels">';
+      for (let i = 0; i < unlocked; i++) {
+        html += `
+          <div class="hint-box">
+            <div class="flex-row" style="justify-content:space-between;margin-bottom:0.25rem;">
+              <span class="hint-level-label">${levelNames[i]}</span>
+              <button type="button" class="btn-listen" id="hint-btn-${GameState.sceneIndex}-${i}" style="padding:0.2rem 0.6rem;font-size:0.75rem;">🔊 Escuchar pista</button>
+            </div>
+            <p id="hint-text-${GameState.sceneIndex}-${i}" class="tts-block" style="margin:0;color:#f1f5f9;"></p>
+          </div>
+        `;
+      }
+      html += '</div>';
+      if (unlocked < 3) {
+        if (GameState.tokensRemaining > 0) {
+          html += `<div class="${unlocked > 0 ? 'mt-1' : ''}"><button type="button" class="btn btn-secondary" id="btn-redeem-hint" style="font-size:0.84rem;">🪙 Canjear 1 ficha por ${levelNames[unlocked]}</button></div>`;
+        } else {
+          html += `<p style="margin:${unlocked > 0 ? '0.6rem' : '0'} 0 0;font-size:0.84rem;color:var(--silver-muted);">Ya han utilizado las 3 fichas de autonomía disponibles para esta misión.</p>`;
+        }
+      }
+      body.innerHTML = html;
+      for (let i = 0; i < unlocked; i++) {
+        const hEl = document.getElementById(`hint-text-${GameState.sceneIndex}-${i}`);
+        const bEl = document.getElementById(`hint-btn-${GameState.sceneIndex}-${i}`);
+        if (hEl && hints[i]) {
+          TTSEngine.renderTokenizedText(hEl, hints[i]);
+          if (bEl) bEl.addEventListener('click', () => TTSEngine.speakBlock(hEl, bEl, false));
+        }
+      }
+      const redeemBtn = document.getElementById('btn-redeem-hint');
+      if (redeemBtn) {
+        redeemBtn.addEventListener('click', () => {
+          if (GameState.tokensRemaining <= 0 || unlocked >= 3) return;
+          GameState.tokensRemaining--;
+          GameState.tokensUsed++;
+          GameState.unlockedHintLevel[GameState.sceneIndex] = unlocked + 1;
+          updateTokensHUD();
+          renderHintPanel();
+        });
+      }
+    }
+
+    /* =========================================================================
+       ENRUTADOR Y ESCENAS (las 10, completas)
+       ========================================================================= */
+    function renderScene(index) {
+      const container = document.getElementById('scene-container');
+      if (!container) return;
+      container.innerHTML = '';
+      try {
+        switch (index) {
+          case 0: renderScene0Config(container); break;
+          case 1: renderScene1Intro(container); break;
+          case 2: renderScene2Binary(container); break;
+          case 3: renderScene3Cellophane(container); break;
+          case 4: renderScene4AIImages(container); break;
+          case 5: renderScene5Grid(container); break;
+          case 6: renderScene6Compass(container); break;
+          case 7: renderScene7UV(container); break;
+          case 8: renderScene8Portal(container); break;
+          case 9: renderScene9Report(container); break;
+          default: renderScene0Config(container); break;
+        }
+      } catch (err) {
+        console.error('Error escena', index, err);
+        container.innerHTML = `<div class="museum-plaque"><h3 style="color:#991b1b;">⚠️ Error en escena ${index}</h3><p>${String(err && err.message ? err.message : err)}</p><button type="button" class="btn btn-primary" onclick="goToScene(${index})">↻ Reintentar</button></div>`;
+      }
+    }
+
+    function goToScene(index) {
+      TTSEngine.stop();
+      const safeIndex = Math.max(0, Math.min(SCENES_DATA.length - 1, Number(index) || 0));
+      if (GameState.sceneIndex === 1 && safeIndex !== 1 && !GameState.timerRunning) stopIntroSyncTimer();
+      GameState.sceneIndex = safeIndex;
+      const scene = SCENES_DATA[safeIndex];
+      if (safeIndex >= 2 && safeIndex <= 8 && !GameState.timerRunning) startMainMissionTimer(false);
+      document.getElementById('hud-scene-label').textContent = scene.hudLabel;
+      document.getElementById('minerva-version-tag').textContent = scene.version;
+      const teacherSelect = document.getElementById('teacher-scene-jump');
+      if (teacherSelect) teacherSelect.value = String(safeIndex);
+      const avatar = document.getElementById('minerva-avatar');
+      avatar.classList.remove('state-calm','state-alert','state-reflective');
+      avatar.classList.add(`state-${scene.state}`);
+      TTSEngine.setNarrativeRate(scene.rate);
+      const minervaDialogueEl = document.getElementById('minerva-dialogue');
+      TTSEngine.renderTokenizedText(minervaDialogueEl, scene.minervaText);
+      renderProgressTrack();
+      renderInventory();
+      renderHintPanel();
+      updateTimerHUD();
+      renderScene(safeIndex);
+      const container = document.getElementById('scene-container');
+      if (safeIndex >= 2 && safeIndex <= 8) {
+        const timeSpeechText = formatRemainingSpeech(GameState.remainingSeconds);
+        const timeBanner = document.createElement('div');
+        timeBanner.className = 'time-report-banner';
+        timeBanner.innerHTML = `
+          <div style="display:flex;align-items:center;gap:0.55rem;flex:1;min-width:220px;">
+            <span aria-hidden="true" style="font-size:1.1rem;">⏱️</span>
+            <span id="scene-time-report-text" class="tts-block" data-tts-text="${timeSpeechText}" style="font-size:0.92rem;font-weight:600;color:#e0f2fe;"></span>
+          </div>
+          <button type="button" class="btn-listen" id="btn-listen-time-report" data-speak-target="scene-time-report-text" style="padding:0.25rem 0.65rem;font-size:0.78rem;">🔊 Escuchar tiempo</button>
+        `;
+        container.insertBefore(timeBanner, container.firstChild);
+      }
+      container.querySelectorAll('[data-tts-text]').forEach(el => TTSEngine.renderTokenizedText(el, el.dataset.ttsText));
+      container.querySelectorAll('[data-speak-target]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = document.getElementById(btn.dataset.speakTarget);
+          TTSEngine.speakBlock(target, btn, false);
+        });
+      });
+      container.querySelectorAll('[data-video-wrapper]').forEach(w => {
+        w.addEventListener('pointerdown', () => TTSEngine.stop());
+        w.addEventListener('focusin', () => TTSEngine.stop());
+      });
+    }
+
+    /* ---------- ESCENA 0 ---------- */
+    function renderScene0Config(container) {
+      const consigne = 'Prepara la sesión educativa: ingresa el nombre del equipo, selecciona la duración del cronómetro contra reloj y elige el color de la pulsera identificadora. En la siguiente pantalla se desplegará el video de introducción, que dura un minuto y veinticinco segundos. El cronómetro de misión comenzará cuando finalice la reproducción.';
+      container.innerHTML = `
+        <div class="scene-header">
+          <div>
+            <span class="scene-kicker">Museo Pedagógico "José Pedro Varela" · Montevideo</span>
+            <h1 class="scene-title">MINERVA: El museo que decidió protegerse de sus visitantes</h1>
+          </div>
+          <button type="button" class="btn-listen" data-speak-target="cfg-consigne">🔊 Escuchar instrucciones</button>
+        </div>
+        <div class="museum-plaque"><p id="cfg-consigne" class="tts-block" data-tts-text="${consigne}" style="margin:0;font-weight:500;"></p></div>
+        <div class="mt-3" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem;">
+          <div>
+            <label for="team-name-input" style="display:block;font-weight:600;margin-bottom:0.35rem;">Nombre del equipo</label>
+            <input type="text" id="team-name-input" class="input-field" value="${GameState.teamName}" maxlength="40" />
+          </div>
+          <div>
+            <label for="duration-select" style="display:block;font-weight:600;margin-bottom:0.35rem;">⏱ Tiempo de Misión Contra Reloj</label>
+            <select id="duration-select" class="select-field">
+              <option value="15" ${GameState.durationMinutes===15?'selected':''}>15 minutos</option>
+              <option value="20" ${GameState.durationMinutes===20?'selected':''}>20 minutos</option>
+              <option value="30" ${GameState.durationMinutes===30?'selected':''}>30 minutos (recomendado)</option>
+              <option value="45" ${GameState.durationMinutes===45?'selected':''}>45 minutos</option>
+              <option value="60" ${GameState.durationMinutes===60?'selected':''}>60 minutos</option>
+            </select>
+          </div>
+        </div>
+        <div class="mt-3">
+          <span id="wristband-label" style="display:block;font-weight:600;margin-bottom:0.35rem;">Pulsera identificadora del equipo:</span>
+          <div class="wristband-options" role="radiogroup" aria-labelledby="wristband-label">
+            ${WRISTBANDS.map(w => `
+              <button type="button" class="wristband-choice" role="radio" aria-checked="${GameState.wristband.id===w.id}" data-wb-id="${w.id}">
+                <span class="swatch" style="background:${w.hex};"></span>
+                <div><div>${w.name}</div><div style="font-size:0.78rem;color:var(--silver-muted);">Código ${w.code}</div></div>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+        <div style="margin-top:0.85rem;padding:0.75rem 0.9rem;border:1px solid var(--border-subtle);border-radius:var(--radius-md);color:var(--silver-muted);font-size:0.85rem;">
+          Los videos se muestran individualmente en cada escena. El Desafío 3 abre la actividad de Ceibal en una nueva pestaña (por restricciones de Google Sites).
+        </div>
+        <div class="mt-3 flex-row" style="justify-content:flex-end;">
+          <button type="button" class="btn btn-primary" id="btn-start-mission">🎬 Ir a la Introducción (Video 01:25) →</button>
+        </div>
+      `;
+      container.querySelectorAll('.wristband-choice').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const chosen = WRISTBANDS.find(w => w.id === btn.dataset.wbId);
+          if (chosen) {
+            GameState.wristband = chosen;
+            container.querySelectorAll('.wristband-choice').forEach(b => b.setAttribute('aria-checked', b === btn ? 'true' : 'false'));
+            renderInventory();
+          }
+        });
+      });
+      document.getElementById('duration-select').addEventListener('change', (e) => {
+        GameState.durationMinutes = parseInt(e.target.value, 10) || 30;
+        GameState.remainingSeconds = GameState.durationMinutes * 60;
+        updateTimerHUD();
+      });
+      document.getElementById('btn-start-mission').addEventListener('click', () => {
+        const nameVal = document.getElementById('team-name-input').value.trim();
+        if (nameVal) GameState.teamName = nameVal;
+        const mins = parseInt(document.getElementById('duration-select').value, 10) || 30;
+        GameState.durationMinutes = mins;
+        GameState.remainingSeconds = mins * 60;
+        GameState.elapsedSeconds = 0;
+        beginIntroVideoWaitWindow();
+        goToScene(1);
+      });
+    }
+
+    /* ---------- ESCENA 1 ---------- */
+    function renderScene1Intro(container) {
+      const rulesText = 'Reglas del Museo Pedagógico: primero, trabajen en equipo y dialoguen cada decisión. Segundo, recuerden que las cosas no son como parecen. Tercero, el cronómetro contra reloj comenzará automáticamente cuando termine el video de introducción, que dura un minuto y veinticinco segundos. Disponen de tres fichas de autonomía. Pista inicial: inspírense en el lenguaje de programación más básico.';
+      const videoHtml = renderVideoIframeHTML({
+        id: 'iframe-video-intro',
+        title: 'Transmisión de Seguridad 01 — Protocolo de Cierre MINERVA v4.2 (01:25)',
+        badge: 'VIDEO 01 · DURACIÓN 01:25',
+        videoUrl: GameState.videoIntroUrl
+      });
+      if (!GameState.timerRunning && !GameState.waitingIntroVideo) beginIntroVideoWaitWindow();
+      container.innerHTML = `
+        <div class="scene-header">
+          <div>
+            <span class="scene-kicker">Escena 1 · Protocolo de Cierre</span>
+            <h2 class="scene-title">Transmisión Inicial de MINERVA v4.2</h2>
+          </div>
+        </div>
+        <div class="intro-sync-bar" role="status" aria-live="polite">
+          <div class="intro-sync-top">
+            <span id="intro-sync-status" style="font-size:0.86rem;font-weight:700;color:#e9d5ff;"></span>
+            <span style="font-family:var(--font-mono);font-size:0.95rem;font-weight:800;color:#f8fafc;" id="intro-sync-countdown"></span>
+          </div>
+          <div class="intro-progress-track"><div class="intro-progress-fill" id="intro-progress-fill"></div></div>
+          <div class="flex-row" style="justify-content:space-between;margin-top:0.2rem;">
+            <span style="font-size:0.78rem;color:var(--silver-muted);">El reloj de misión (${formatTime(GameState.durationMinutes * 60)}) permanece congelado durante el minuto y veinticinco segundos del video inicial.</span>
+            ${!GameState.timerRunning ? `<button type="button" class="btn btn-secondary" id="btn-skip-intro-wait" style="padding:0.32rem 0.72rem;font-size:0.78rem;">▶ Iniciar cronómetro ahora</button>` : ''}
+          </div>
+        </div>
+        <div id="intro-timer-feedback" class="feedback-banner" role="alert"></div>
+        ${videoHtml}
+        <div class="museum-plaque">
+          <p id="intro-rules" class="tts-block" data-tts-text="${rulesText}" style="margin:0;font-weight:500;"></p>
+          <div class="mt-2" style="display:flex;justify-content:flex-end;">
+            <button type="button" class="btn-listen" id="btn-listen-intro-rules" data-speak-target="intro-rules">🔊 Escuchar reglas del Museo</button>
+          </div>
+        </div>
+        <div class="mt-3 flex-row" style="justify-content:flex-end;">
+          <button type="button" class="btn btn-primary" id="btn-go-d1">Continuar al Desafío 1 →</button>
+        </div>
+      `;
+      updateIntroSyncUI();
+      const skipBtn = document.getElementById('btn-skip-intro-wait');
+      if (skipBtn) skipBtn.addEventListener('click', () => startMainMissionTimer(true));
+      document.getElementById('btn-go-d1').addEventListener('click', () => {
+        if (!GameState.timerRunning) startMainMissionTimer(false);
+        goToScene(2);
+      });
+    }
+
+    /* ---------- ESCENA 2 ---------- */
+    function renderScene2Binary(container) {
+      const consigne = 'Examina los cuatro registros expuestos. Uno contiene una secuencia codificada que representa una sigla pedagógica de tres letras. Descifra la sigla y calcula la suma de los valores numéricos de sus letras para abrir el Candado 01.';
+      const asciiAlphabet = [];
+      for (let code = 65; code <= 90; code++) {
+        asciiAlphabet.push({ letter: String.fromCharCode(code), code, binary: code.toString(2).padStart(8,'0') });
+      }
+      const duaTabsContent = {
+        easy: '<strong>Lectura Fácil:</strong> 1) Observa los cuatro registros. 2) Identifica la secuencia en ceros y unos. 3) Consulta la tabla ASCII y suma.',
+        visual: '<strong>Apoyo Visual:</strong><br/>• Cada bloque de 8 bits = 1 letra mayúscula + 1 número.<br/>• Ordena las letras y suma los números.',
+        audio: '<strong>Audio Guía:</strong> Pulsa el botón para escuchar las orientaciones.'
+      };
+      const audioGuideText = 'Guía accesible del Desafío uno: cada letra mayúscula se representa con 8 dígitos binarios y un número decimal en ASCII. Identifica el registro binario, traduce sus tres bloques y suma sus valores.';
+      container.innerHTML = `
+        <div class="scene-header">
+          <div>
+            <span class="scene-kicker">Desafío 1 de 6 · Sala de Fundamentos</span>
+            <h2 class="scene-title">Archivo Numérico y Diseño Universal</h2>
+          </div>
+          <div class="flex-row">
+            ${renderPadlockHTML(1, GameState.unlockedLocks[1], 'Candado 01')}
+            <button type="button" class="btn-listen" data-speak-target="d1-consigne">🔊 Escuchar consigna</button>
+          </div>
+        </div>
+        <div class="museum-plaque"><p id="d1-consigne" class="tts-block" data-tts-text="${consigne}" style="margin:0;"></p></div>
+        <div class="posters-wall">
+          <article class="wall-poster"><div><span style="font-family:var(--font-mono);font-size:0.74rem;color:var(--silver-muted);">REGISTRO I · 1912</span><h3 style="margin:0.2rem 0 0.45rem;font-size:0.98rem;color:#e2e8f0;">✖️ Cuadro Pitagórico</h3><p style="margin:0;color:var(--silver-muted);font-size:0.82rem;">2×1=2 · 2×2=4 · 2×3=6<br/>3×3=9 · 4×4=16 · 5×5=25<br/>6×7=42 · 8×8=64 · 9×9=81</p></div></article>
+          <article class="wall-poster"><div><span style="font-family:var(--font-mono);font-size:0.74rem;color:var(--silver-muted);">REGISTRO II · 1908</span><h3 style="margin:0.2rem 0 0.45rem;font-size:0.98rem;color:#e2e8f0;">🔤 Registro Alfabético</h3><p style="margin:0;color:var(--silver-muted);font-size:0.82rem;letter-spacing:0.08em;">A B C D E F G H I J K L M N Ñ O P Q R S T U V W X Y Z</p></div></article>
+          <article class="wall-poster"><div><span style="font-family:var(--font-mono);font-size:0.74rem;color:var(--silver-muted);">REGISTRO III · 1924</span><h3 style="margin:0.2rem 0 0.45rem;font-size:0.98rem;color:#e2e8f0;">🌀 Fibonacci</h3><p style="margin:0;color:var(--silver-muted);font-size:0.82rem;font-family:var(--font-mono);">0, 1, 1, 2, 3, 5, 8, 13, 21, 34...</p></div></article>
+          <article class="wall-poster"><div><span style="font-family:var(--font-mono);font-size:0.74rem;color:var(--silver-muted);">REGISTRO IV · 1971</span><h3 style="margin:0.2rem 0 0.45rem;font-size:0.98rem;color:#e2e8f0;">💻 Cinta Magnética</h3><div class="binary-code-box">01000100 01010101 01000001</div></div></article>
+        </div>
+        <div class="ascii-reference-panel">
+          <div class="dua-tabs-bar" role="tablist">
+            <button type="button" class="dua-tab-btn ${GameState.duaTab==='easy'?'active':''}" data-dua="easy">📖 Lectura fácil</button>
+            <button type="button" class="dua-tab-btn ${GameState.duaTab==='visual'?'active':''}" data-dua="visual">👁️ Apoyo visual</button>
+            <button type="button" class="dua-tab-btn ${GameState.duaTab==='audio'?'active':''}" data-dua="audio">🔊 Audio guía DUA</button>
+          </div>
+          <div class="dua-tab-panel" id="dua-panel">${duaTabsContent[GameState.duaTab]}</div>
+          <div id="dua-audio-extra" style="margin-top:0.65rem;${GameState.duaTab==='audio'?'':'display:none;'}">
+            <button type="button" class="btn-listen" id="btn-listen-dua-audio" style="padding:0.25rem 0.65rem;font-size:0.78rem;">🔊 Escuchar guía DUA</button>
+            <p id="dua-audio-text" class="tts-block" data-tts-text="${audioGuideText}" style="margin:0.5rem 0 0;"></p>
+          </div>
+          <details style="margin-top:0.75rem;">
+            <summary style="cursor:pointer;color:var(--accent-steel);font-weight:600;">📋 Tabla ASCII (A–Z)</summary>
+            <div class="ascii-az-grid">
+              ${asciiAlphabet.map(item => `<div class="ascii-chip"><span>${item.binary}</span><strong>${item.letter} = ${item.code}</strong></div>`).join('')}
+            </div>
+          </details>
+        </div>
+        <div class="museum-plaque" style="margin-top:1rem;">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0.85rem;">
+            <div>
+              <label for="d1-word" style="display:block;font-weight:600;margin-bottom:0.35rem;">Sigla pedagógica (3 letras):</label>
+              <input type="text" id="d1-word" class="input-field" value="${GameState.key1Obtained ? 'DUA' : ''}" placeholder="Ingresa 3 letras..." maxlength="3" autocomplete="off" />
+            </div>
+            <div>
+              <label for="d1-answer" style="display:block;font-weight:600;margin-bottom:0.35rem;">Suma ASCII (3 cifras):</label>
+              <input type="text" id="d1-answer" class="input-field" value="${GameState.key1Obtained ? '218' : ''}" placeholder="Suma total..." maxlength="3" inputmode="numeric" autocomplete="off" />
+            </div>
+          </div>
+          <div class="mt-2 flex-row" style="justify-content:flex-end;">
+            <button type="button" class="btn btn-primary" id="btn-validate-d1">Validar y abrir Candado 01</button>
+          </div>
+        </div>
+        <div id="d1-feedback" class="feedback-banner" role="alert"></div>
+      `;
+      if (GameState.unlockedLocks[1]) showNextSceneAction(container, 3, 'Continuar al Desafío 2');
+      container.querySelectorAll('[data-dua]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          GameState.duaTab = btn.dataset.dua;
+          container.querySelectorAll('[data-dua]').forEach(b => b.classList.toggle('active', b === btn));
+          document.getElementById('dua-panel').innerHTML = duaTabsContent[GameState.duaTab];
+          document.getElementById('dua-audio-extra').style.display = GameState.duaTab === 'audio' ? 'block' : 'none';
+        });
+      });
+      const duaAudioBtn = document.getElementById('btn-listen-dua-audio');
+      const duaAudioText = document.getElementById('dua-audio-text');
+      if (duaAudioBtn && duaAudioText) {
+        TTSEngine.renderTokenizedText(duaAudioText, audioGuideText);
+        duaAudioBtn.addEventListener('click', () => TTSEngine.speakBlock(duaAudioText, duaAudioBtn, false));
+      }
+      const validateBtn = document.getElementById('btn-validate-d1');
+      const wordInput = document.getElementById('d1-word');
+      const numInput = document.getElementById('d1-answer');
+      const doValidate = () => {
+        const wordVal = normalizeText(wordInput.value);
+        const numVal = (numInput.value || '').trim();
+        if (wordVal === 'DUA' && numVal === '218') {
+          GameState.key1Obtained = true;
+          openPadlock(1, 'Candado 01');
+          renderInventory();
+          announceChallengeCompletion(1, 'Archivo Numérico y DUA');
+          showTokenizedFeedback('d1-feedback', 'success', '¡Correcto! La sigla es DUA (68 + 85 + 65 = 218). Candado 01 abierto.');
+          showNextSceneAction(container, 3, 'Continuar al Desafío 2');
+        } else {
+          showTokenizedFeedback('d1-feedback', 'error', 'Aún no es correcto. Traduce los tres bloques de 8 bits usando la tabla ASCII y suma los valores.');
+        }
+      };
+      validateBtn.addEventListener('click', doValidate);
+      [wordInput, numInput].forEach(el => el.addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); doValidate(); }
+      }));
+    }
+
+    /* ---------- ESCENA 3 ---------- */
+    function renderScene3Cellophane(container) {
+      const consigne = 'En esta mesa óptica hay cuatro láminas. Selecciona un filtro translúcido y desplázalo sobre las láminas para descubrir la palabra oculta junto a la Llave 2.';
+      container.innerHTML = `
+        <div class="scene-header">
+          <div>
+            <span class="scene-kicker">Desafío 2 de 6 · Mesa Óptica</span>
+            <h2 class="scene-title">Filtros Cromáticos y la Palabra Oculta</h2>
+          </div>
+          <div class="flex-row">
+            ${renderPadlockHTML(2, GameState.unlockedLocks[2], 'Candado 02')}
+            <button type="button" class="btn-listen" data-speak-target="d2-consigne">🔊 Escuchar consigna</button>
+          </div>
+        </div>
+        <div class="museum-plaque"><p id="d2-consigne" class="tts-block" data-tts-text="${consigne}" style="margin:0;"></p></div>
+        <div class="optical-workbench">
+          <div class="canvas-stage-wrap">
+            <canvas id="cellophane-canvas" width="760" height="390" aria-label="Mesa óptica"></canvas>
+            <div class="optical-status-bar">
+              <span id="optical-status">Filtro: ${GameState.selectedCellophane ? GameState.selectedCellophane.toUpperCase() : 'Ninguno'}</span>
+              <span id="optical-coords">Selecciona un celofán y arrástralo</span>
+            </div>
+          </div>
+          <div class="cellophane-tray">
+            <strong style="color:#f8fafc;font-size:0.9rem;">🎨 Bandeja de filtros</strong>
+            <button type="button" class="cel-btn" data-cel="red" aria-pressed="${GameState.selectedCellophane==='red'}"><span class="cel-circle" style="background:rgba(239,68,68,0.65);"></span> Celofán Rojo</button>
+            <button type="button" class="cel-btn" data-cel="blue" aria-pressed="${GameState.selectedCellophane==='blue'}"><span class="cel-circle" style="background:rgba(59,130,246,0.65);"></span> Celofán Azul</button>
+            <button type="button" class="cel-btn" data-cel="green" aria-pressed="${GameState.selectedCellophane==='green'}"><span class="cel-circle" style="background:rgba(16,185,129,0.65);"></span> Celofán Verde</button>
+            <button type="button" class="cel-btn" data-cel="none" aria-pressed="${!GameState.selectedCellophane}"><span class="cel-circle" style="background:transparent;border-style:dashed;"></span> Quitar filtro</button>
+          </div>
+        </div>
+        <div class="museum-plaque" style="margin-top:1rem;">
+          <label for="d2-word" style="display:block;font-weight:600;margin-bottom:0.35rem;">Escribe la palabra revelada:</label>
+          <input type="text" id="d2-word" class="input-field" value="${GameState.key2Obtained ? 'INCLUSIÓN' : ''}" placeholder="Palabra oculta..." autocomplete="off" />
+          <div class="mt-2 flex-row" style="justify-content:flex-end;">
+            <button type="button" class="btn btn-primary" id="btn-validate-d2">Validar y abrir Candado 02</button>
+          </div>
+        </div>
+        <div id="d2-feedback" class="feedback-banner" role="alert"></div>
+      `;
+      if (GameState.unlockedLocks[2]) showNextSceneAction(container, 4, 'Continuar al Desafío 3');
+      drawOpticalCanvas();
+      container.querySelectorAll('[data-cel]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const color = btn.dataset.cel;
+          GameState.selectedCellophane = color === 'none' ? null : color;
+          container.querySelectorAll('[data-cel]').forEach(b => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+          const status = document.getElementById('optical-status');
+          const names = { red: 'Celofán Rojo', blue: 'Celofán Azul', green: 'Celofán Verde', none: 'Ninguno' };
+          if (status) status.textContent = `Filtro: ${names[color] || 'Ninguno'}`;
+          drawOpticalCanvas();
+        });
+      });
+      const canvas = document.getElementById('cellophane-canvas');
+      if (canvas) {
+        let dragging = false;
+        const updateLens = (evt) => {
+          const rect = canvas.getBoundingClientRect();
+          const scaleX = canvas.width / rect.width;
+          const scaleY = canvas.height / rect.height;
+          const x = Math.max(0, Math.min(canvas.width, (evt.clientX - rect.left) * scaleX));
+          const y = Math.max(0, Math.min(canvas.height, (evt.clientY - rect.top) * scaleY));
+          GameState.lensPos = { x, y };
+          drawOpticalCanvas();
+        };
+        canvas.addEventListener('pointerdown', (e) => { dragging = true; canvas.setPointerCapture(e.pointerId); updateLens(e); });
+        canvas.addEventListener('pointermove', (e) => { if (dragging) updateLens(e); });
+        canvas.addEventListener('pointerup', () => { dragging = false; });
+        canvas.addEventListener('pointercancel', () => { dragging = false; });
+      }
+      const d2Input = document.getElementById('d2-word');
+      const d2Btn = document.getElementById('btn-validate-d2');
+      const doValidateD2 = () => {
+        const val = normalizeText(d2Input.value);
+        if (val === 'INCLUSION') {
+          GameState.key2Obtained = true;
+          openPadlock(2, 'Candado 02');
+          renderInventory();
+          announceChallengeCompletion(2, 'Mesa Óptica y Palabra Oculta');
+          showTokenizedFeedback('d2-feedback', 'success', '¡Correcto! El filtro rojo cancela la tinta roja y revela INCLUSIÓN. Candado 02 abierto.');
+          showNextSceneAction(container, 4, 'Continuar al Desafío 3');
+        } else {
+          showTokenizedFeedback('d2-feedback', 'error', 'Aún no es correcto. Prueba con el filtro rojo sobre la lámina de tinta roja y observa la palabra que aparece.');
+        }
+      };
+      d2Btn.addEventListener('click', doValidateD2);
+      d2Input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doValidateD2(); } });
+    }
+
+    function drawOpticalCanvas() {
+      const canvas = document.getElementById('cellophane-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+      // Fondo
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, w, h);
+      // Cuatro láminas
+      const laminas = [
+        { x: 30, y: 30, w: 340, h: 150, fill: '#7c2d12', label: 'Lámina I · Tinta sepia' },
+        { x: 390, y: 30, w: 340, h: 150, fill: '#7f1d1d', label: 'Lámina II · Tinta roja' },
+        { x: 30, y: 200, w: 340, h: 150, fill: '#1e3a8a', label: 'Lámina III · Tinta azul' },
+        { x: 390, y: 200, w: 340, h: 150, fill: '#064e3b', label: 'Lámina IV · Tinta verde' }
+      ];
+      laminas.forEach(l => {
+        ctx.fillStyle = l.fill; ctx.fillRect(l.x, l.y, l.w, l.h);
+        ctx.strokeStyle = '#475569'; ctx.lineWidth = 2; ctx.strokeRect(l.x, l.y, l.w, l.h);
+        ctx.fillStyle = '#cbd5e1'; ctx.font = 'bold 13px monospace';
+        ctx.fillText(l.label, l.x + 12, l.y + 22);
+      });
+      // Trazos de ruido
+      for (let i = 0; i < 400; i++) {
+        ctx.strokeStyle = `rgba(${Math.random()*255|0},${Math.random()*255|0},${Math.random()*255|0},0.5)`;
+        ctx.beginPath();
+        ctx.moveTo(Math.random()*w, Math.random()*h);
+        ctx.lineTo(Math.random()*w, Math.random()*h);
+        ctx.stroke();
+      }
+      // Texto oculto en Lámina II (rojo sobre rojo)
+      ctx.fillStyle = '#7f1d1d';
+      ctx.font = 'bold 34px monospace';
+      ctx.fillText('INCLUSIÓN', 420, 115);
+      // Filtro
+      const sel = GameState.selectedCellophane;
+      if (sel) {
+        const colors = { red: 'rgba(239,68,68,0.55)', blue: 'rgba(59,130,246,0.55)', green: 'rgba(16,185,129,0.55)' };
+        ctx.fillStyle = colors[sel] || 'rgba(255,255,255,0.2)';
+        ctx.fillRect(0, 0, w, h);
+        // Texto revelado
+        ctx.globalCompositeOperation = 'difference';
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 34px monospace';
+        ctx.fillText('INCLUSIÓN', 420, 115);
+        ctx.globalCompositeOperation = 'source-over';
+      }
+      // Círculo del filtro
+      if (sel) {
+        ctx.beginPath();
+        ctx.arc(GameState.lensPos.x, GameState.lensPos.y, 70, 0, Math.PI*2);
+        ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 3; ctx.stroke();
+      }
+    }
+
+    /* ---------- ESCENA 4: IA vs REAL (con enlace externo) ---------- */
+    function renderScene4AIImages(container) {
+      const consigne = 'Explora el archivo interactivo de imágenes reales y generadas por inteligencia artificial. Luego, identifica cuántas láminas del archivo fueron creadas por IA y escribe sus números separados por comas (por ejemplo: 1, 3).';
+      container.innerHTML = `
+        <div class="scene-header">
+          <div>
+            <span class="scene-kicker">Desafío 3 de 6 · Archivo Visual</span>
+            <h2 class="scene-title">Inteligencia Artificial vs Realidad</h2>
+          </div>
+          <div class="flex-row">
+            ${renderPadlockHTML(3, GameState.unlockedLocks[3], 'Candado 03')}
+            <button type="button" class="btn-listen" data-speak-target="d3-consigne">🔊 Escuchar consigna</button>
+          </div>
+        </div>
+        <div class="museum-plaque"><p id="d3-consigne" class="tts-block" data-tts-text="${consigne}" style="margin:0;"></p></div>
+        ${renderExternalActivityHTML()}
+        <div class="museum-plaque" style="margin-top:1rem;">
+          <label for="d3-answer" style="display:block;font-weight:600;margin-bottom:0.35rem;">Números de las láminas generadas por IA (separados por coma):</label>
+          <input type="text" id="d3-answer" class="input-field" value="${GameState.challenge3Answer || ''}" placeholder="Ej: 2, 4, 5" autocomplete="off" />
+          <div class="mt-2 flex-row" style="justify-content:flex-end;">
+            <button type="button" class="btn btn-primary" id="btn-validate-d3">Validar y abrir Candado 03</button>
+          </div>
+        </div>
+        <div id="d3-feedback" class="feedback-banner" role="alert"></div>
+      `;
+      if (GameState.unlockedLocks[3]) showNextSceneAction(container, 5, 'Continuar al Desafío 4');
+      const d3Input = document.getElementById('d3-answer');
+      const d3Btn = document.getElementById('btn-validate-d3');
+      const doValidateD3 = () => {
+        const raw = (d3Input.value || '').replace(/\s+/g, '');
+        const parts = raw.split(',').filter(Boolean).map(s => parseInt(s, 10)).sort((a,b) => a-b);
+        const expected = [2, 4, 5];
+        const ok = parts.length === expected.length && parts.every((v, i) => v === expected[i]);
+        if (ok) {
+          GameState.challenge3Answer = raw;
+          openPadlock(3, 'Candado 03');
+          announceChallengeCompletion(3, 'Archivo IA vs Realidad');
+          showTokenizedFeedback('d3-feedback', 'success', '¡Correcto! Las láminas 2, 4 y 5 fueron generadas por IA. Candado 03 abierto.');
+          showNextSceneAction(container, 5, 'Continuar al Desafío 4');
+        } else {
+          showTokenizedFeedback('d3-feedback', 'error', 'Aún no es correcto. Observa con atención las manos, los reflejos y los números de reloj. Vuelve a abrir la actividad si lo necesitas.');
+        }
+      };
+      d3Btn.addEventListener('click', doValidateD3);
+      d3Input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doValidateD3(); } });
+    }
+
+    /* ---------- ESCENA 5: MATRIZ UE ---------- */
+    function renderScene5Grid(container) {
+      const consigne = 'Activa las coordenadas indicadas en la matriz. Si lo haces bien, se dibujan dos letras. Cuenta cuántos píxeles forman cada letra y combina los dígitos finales con el número de imágenes IA del Desafío 3 para obtener la clave de 3 cifras.';
+      const coordsU = [[2,3],[3,3],[4,3],[5,3],[6,3],[7,3],[8,3],[2,4],[3,4],[4,4],[5,4],[6,4]];
+      const coordsE = [[2,6],[3,6],[4,6],[5,6],[6,6],[7,6],[8,6],[2,7],[3,7],[4,7],[5,7],[6,7],[7,7]];
+      const cols = 11, rows = 10;
+      let gridHtml = '<div class="coord-grid">';
+      gridHtml += '<div class="grid-label"></div>';
+      for (let c = 1; c <= cols; c++) gridHtml += `<div class="grid-label">${c}</div>`;
+      for (let r = 1; r <= rows; r++) {
+        gridHtml += `<div class="grid-label">${r}</div>`;
+        for (let c = 1; c <= cols; c++) {
+          const key = `${r},${c}`;
+          const lit = GameState.gridLitCells.has(key);
+          gridHtml += `<button type="button" class="grid-cell ${lit?'lit':''}" data-cell="${key}">${key}</button>`;
+        }
+      }
+      gridHtml += '</div>';
+      container.innerHTML = `
+        <div class="scene-header">
+          <div>
+            <span class="scene-kicker">Desafío 4 de 6 · Matriz Espacial</span>
+            <h2 class="scene-title">Coordenadas UE y Video Registro 04</h2>
+          </div>
+          <div class="flex-row">
+            ${renderPadlockHTML(4, GameState.unlockedLocks[4], 'Candado 04')}
+            <button type="button" class="btn-listen" data-speak-target="d4-consigne">🔊 Escuchar consigna</button>
+          </div>
+        </div>
+        <div class="museum-plaque"><p id="d4-consigne" class="tts-block" data-tts-text="${consigne}" style="margin:0;"></p></div>
+        ${renderVideoIframeHTML({ id: 'iframe-video-reg04', title: 'Registro 04 — Matriz UE', badge: 'VIDEO 02 · REGISTRO 04', videoUrl: GameState.videoReg04Url })}
+        <div class="coord-grid-wrap">${gridHtml}</div>
+        <div class="museum-plaque" style="margin-top:1rem;">
+          <label for="d4-answer" style="display:block;font-weight:600;margin-bottom:0.35rem;">Clave de 3 cifras:</label>
+          <input type="text" id="d4-answer" class="input-field" value="" placeholder="Ej: 233" maxlength="3" inputmode="numeric" autocomplete="off" />
+          <div class="mt-2 flex-row" style="justify-content:flex-end;">
+            <button type="button" class="btn btn-primary" id="btn-validate-d4">Validar y abrir Candado 04</button>
+          </div>
+        </div>
+        <div id="d4-feedback" class="feedback-banner" role="alert"></div>
+      `;
+      if (GameState.unlockedLocks[4]) showNextSceneAction(container, 6, 'Continuar al Desafío 5');
+      container.querySelectorAll('[data-cell]').forEach(cell => {
+        cell.addEventListener('click', () => {
+          const key = cell.dataset.cell;
+          if (GameState.gridLitCells.has(key)) GameState.gridLitCells.delete(key);
+          else GameState.gridLitCells.add(key);
+          cell.classList.toggle('lit');
+        });
+      });
+      const d4Input = document.getElementById('d4-answer');
+      const d4Btn = document.getElementById('btn-validate-d4');
+      const doValidateD4 = () => {
+        const val = (d4Input.value || '').trim();
+        if (val === '233') {
+          openPadlock(4, 'Candado 04');
+          announceChallengeCompletion(4, 'Matriz UE y Video Registro 04');
+          showTokenizedFeedback('d4-feedback', 'success', '¡Correcto! 2 + 3 + 3 = 233. Candado 04 abierto.');
+          showNextSceneAction(container, 6, 'Continuar al Desafío 5');
+        } else {
+          showTokenizedFeedback('d4-feedback', 'error', 'Aún no es correcto. Cuenta los píxeles de la U (12) y de la E (13), toma sus últimos dígitos y añade el número de imágenes IA del Desafío 3.');
+        }
+      };
+      d4Btn.addEventListener('click', doValidateD4);
+      d4Input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doValidateD4(); } });
+    }
+
+    /* ---------- ESCENA 6: EPIGRAFÍA Y BRÚJULA ---------- */
+    function renderScene6Compass(container) {
+      const consigne = 'Traduce los cinco glifos con el tablero epigráfico. Escribe la palabra de cinco letras y gira la brújula hasta que la aguja roja apunte al Norte (0°).';
+      const glyphs = [
+        { sym: '⌘', letter: 'G' },
+        { sym: '⏃', letter: 'U' },
+        { sym: '⏚', letter: 'I' },
+        { sym: '⌬', letter: 'A' },
+        { sym: '⏛', letter: 'R' }
+      ];
+      container.innerHTML = `
+        <div class="scene-header">
+          <div>
+            <span class="scene-kicker">Desafío 5 de 6 · Epigrafía</span>
+            <h2 class="scene-title">Glifos y Brújula</h2>
+          </div>
+          <div class="flex-row">
+            ${renderPadlockHTML(5, GameState.unlockedLocks[5], 'Candado 05')}
+            <button type="button" class="btn-listen" data-speak-target="d5-consigne">🔊 Escuchar consigna</button>
+          </div>
+        </div>
+        <div class="museum-plaque"><p id="d5-consigne" class="tts-block" data-tts-text="${consigne}" style="margin:0;"></p></div>
+        <div class="secret-word-symbols">
+          ${glyphs.map(g => `<div class="secret-glyph-card"><span style="font-size:2rem;">${g.sym}</span><span style="font-size:0.7rem;color:var(--silver-muted);">Glifo</span></div>`).join('')}
+        </div>
+        <div class="cipher-table-15">
+          ${glyphs.map(g => `<div class="cipher-pair"><span style="font-size:1.3rem;">${g.sym}</span><span>=</span><strong>${g.letter}</strong></div>`).join('')}
+        </div>
+        <div class="compass-stage">
+          <svg id="compass-svg" width="200" height="200" viewBox="0 0 200 200" role="slider" tabindex="0" aria-label="Brújula. Usa flechas para girar." aria-valuemin="0" aria-valuemax="359" aria-valuenow="${GameState.compassAngle}">
+            <circle cx="100" cy="100" r="90" fill="#0f172a" stroke="#475569" stroke-width="2"/>
+            <text x="100" y="22" text-anchor="middle" fill="#f87171" font-weight="bold" font-size="14">N</text>
+            <text x="100" y="188" text-anchor="middle" fill="#94a3b8" font-weight="bold" font-size="14">S</text>
+            <text x="15" y="105" text-anchor="middle" fill="#94a3b8" font-weight="bold" font-size="14">O</text>
+            <text x="185" y="105" text-anchor="middle" fill="#94a3b8" font-weight="bold" font-size="14">E</text>
+            <g id="compass-needle" transform="rotate(${GameState.compassAngle} 100 100)">
+              <polygon points="100,30 92,100 100,90 108,100" fill="#ef4444"/>
+              <polygon points="100,170 92,100 100,110 108,100" fill="#cbd5e1"/>
+            </g>
+            <circle cx="100" cy="100" r="6" fill="#f8fafc"/>
+          </svg>
+          <div class="flex-row">
+            <button type="button" class="btn btn-secondary" id="btn-compass-left">← Girar</button>
+            <button type="button" class="btn btn-secondary" id="btn-compass-right">Girar →</button>
+          </div>
+        </div>
+        <div class="museum-plaque" style="margin-top:1rem;">
+          <label for="d5-word" style="display:block;font-weight:600;margin-bottom:0.35rem;">Palabra clave (5 letras):</label>
+          <input type="text" id="d5-word" class="input-field" value="" maxlength="5" placeholder="Escribe la palabra..." autocomplete="off" />
+          <div class="mt-2 flex-row" style="justify-content:flex-end;">
+            <button type="button" class="btn btn-primary" id="btn-validate-d5">Validar y abrir Candado 05</button>
+          </div>
+        </div>
+        <div id="d5-feedback" class="feedback-banner" role="alert"></div>
+      `;
+      if (GameState.unlockedLocks[5]) showNextSceneAction(container, 7, 'Continuar al Desafío 6');
+      const updateCompass = () => {
+        const needle = document.getElementById('compass-needle');
+        const svg = document.getElementById('compass-svg');
+        if (needle) needle.setAttribute('transform', `rotate(${GameState.compassAngle} 100 100)`);
+        if (svg) svg.setAttribute('aria-valuenow', String(GameState.compassAngle));
+      };
+      document.getElementById('btn-compass-left').addEventListener('click', () => {
+        GameState.compassAngle = (GameState.compassAngle + 15) % 360;
+        updateCompass();
+      });
+      document.getElementById('btn-compass-right').addEventListener('click', () => {
+        GameState.compassAngle = (GameState.compassAngle - 15 + 360) % 360;
+        updateCompass();
+      });
+      const svg = document.getElementById('compass-svg');
+      svg.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowLeft') { GameState.compassAngle = (GameState.compassAngle + 15) % 360; updateCompass(); e.preventDefault(); }
+        if (e.key === 'ArrowRight') { GameState.compassAngle = (GameState.compassAngle - 15 + 360) % 360; updateCompass(); e.preventDefault(); }
+      });
+      const d5Input = document.getElementById('d5-word');
+      const d5Btn = document.getElementById('btn-validate-d5');
+      const doValidateD5 = () => {
+        const val = normalizeText(d5Input.value);
+        const nearNorth = (GameState.compassAngle <= 15 || GameState.compassAngle >= 345);
+        if (val === 'GUIAR' && nearNorth) {
+          GameState.compassSolved = true;
+          openPadlock(5, 'Candado 05');
+          renderInventory();
+          announceChallengeCompletion(5, 'Glifos y Brújula');
+          showTokenizedFeedback('d5-feedback', 'success', '¡Correcto! La palabra es GUIAR y la brújula apunta al Norte. Habéis obtenido la Linterna UV.');
+          showNextSceneAction(container, 7, 'Continuar al Desafío 6');
+        } else if (val !== 'GUIAR') {
+          showTokenizedFeedback('d5-feedback', 'error', 'La palabra clave no es correcta. Revisa la traducción de cada glifo.');
+        } else {
+          showTokenizedFeedback('d5-feedback', 'error', 'La palabra es correcta, pero la brújula no apunta al Norte (0°). Gírala hasta que la aguja roja quede arriba.');
+        }
+      };
+      d5Btn.addEventListener('click', doValidateD5);
+      d5Input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doValidateD5(); } });
+    }
+
+    /* ---------- ESCENA 7: CÁMARA OSCURA Y UV ---------- */
+    function renderScene7UV(container) {
+      const consigne = 'Enciende la Linterna UV y mueve el haz violeta sobre la pulsera del equipo. Descubre las letras ocultas y la frase que indican la salida.';
+      container.innerHTML = `
+        <div class="scene-header">
+          <div>
+            <span class="scene-kicker">Desafío 6 de 6 · Cámara Oscura</span>
+            <h2 class="scene-title">Tinta Invisible y Linterna UV</h2>
+          </div>
+          <div class="flex-row">
+            ${renderPadlockHTML(6, GameState.unlockedLocks[6], 'Candado 06')}
+            <button type="button" class="btn-listen" data-speak-target="d6-consigne">🔊 Escuchar consigna</button>
+          </div>
+        </div>
+        <div class="museum-plaque"><p id="d6-consigne" class="tts-block" data-tts-text="${consigne}" style="margin:0;"></p></div>
+        <div class="flex-row mt-2" style="justify-content:center;">
+          <button type="button" class="btn btn-secondary" id="btn-toggle-uv-local">🔦 Encender Linterna UV</button>
+        </div>
+        <div class="uv-stage" id="uv-stage">
+          <div class="wristband-visual" style="background:${GameState.wristband.hex};">
+            <span style="color:#fff;font-weight:700;letter-spacing:0.1em;">${GameState.wristband.name} · ${GameState.wristband.code}</span>
+            <span style="color:rgba(255,255,255,0.7);font-size:0.8rem;">${GameState.teamName}</span>
+          </div>
+          <div class="uv-ink-layer" id="uv-ink-layer">
+            <div class="uv-secret-ink">IA · La salida es el PORTAL</div>
+          </div>
+          <div class="uv-beam" id="uv-beam"></div>
+        </div>
+        <div class="museum-plaque" style="margin-top:1rem;">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0.85rem;">
+            <div>
+              <label for="d6-sigla" style="display:block;font-weight:600;margin-bottom:0.35rem;">Sigla revelada:</label>
+              <input type="text" id="d6-sigla" class="input-field" value="${GameState.uvSiglaInput || ''}" maxlength="2" placeholder="2 letras" autocomplete="off" />
+            </div>
+            <div>
+              <label for="d6-portal" style="display:block;font-weight:600;margin-bottom:0.35rem;">Palabra clave de salida:</label>
+              <input type="text" id="d6-portal" class="input-field" value="${GameState.uvPortalInput || ''}" maxlength="6" placeholder="6 letras" autocomplete="off" />
+            </div>
+          </div>
+          <div class="mt-2 flex-row" style="justify-content:flex-end;">
+            <button type="button" class="btn btn-primary" id="btn-validate-d6">Validar y abrir Candado 06</button>
+          </div>
+        </div>
+        <div id="d6-feedback" class="feedback-banner" role="alert"></div>
+      `;
+      if (GameState.unlockedLocks[6]) showNextSceneAction(container, 8, 'Continuar al Portal');
+      const stage = document.getElementById('uv-stage');
+      const beam = document.getElementById('uv-beam');
+      const inkLayer = document.getElementById('uv-ink-layer');
+      const toggleBtn = document.getElementById('btn-toggle-uv-local');
+      let uvOn = false;
+      const updateBeam = (x, y) => {
+        if (!beam || !inkLayer) return;
+        beam.style.left = x + 'px';
+        beam.style.top = y + 'px';
+        inkLayer.style.clipPath = `circle(90px at ${x}px ${y}px)`;
+      };
+      toggleBtn.addEventListener('click', () => {
+        uvOn = !uvOn;
+        GameState.uvActive = uvOn;
+        stage.classList.toggle('uv-on', uvOn);
+        toggleBtn.textContent = uvOn ? '🔦 Apagar Linterna UV' : '🔦 Encender Linterna UV';
+        renderInventory();
+        if (uvOn) {
+          const rect = stage.getBoundingClientRect();
+          updateBeam(rect.width / 2, rect.height / 2);
+        }
+      });
+      stage.addEventListener('pointermove', (e) => {
+        if (!uvOn) return;
+        const rect = stage.getBoundingClientRect();
+        updateBeam(e.clientX - rect.left, e.clientY - rect.top);
+      });
+      const d6Sigla = document.getElementById('d6-sigla');
+      const d6Portal = document.getElementById('d6-portal');
+      const d6Btn = document.getElementById('btn-validate-d6');
+      const doValidateD6 = () => {
+        const sigla = normalizeText(d6Sigla.value);
+        const portal = normalizeText(d6Portal.value);
+        if (sigla === 'IA' && portal === 'PORTAL') {
+          openPadlock(6, 'Candado 06');
+          announceChallengeCompletion(6, 'Cámara Oscura y Linterna UV');
+          showTokenizedFeedback('d6-feedback', 'success', '¡Correcto! Las letras son IA y la salida es el PORTAL. Candado 06 abierto.');
+          showNextSceneAction(container, 8, 'Continuar al Portal');
+        } else {
+          showTokenizedFeedback('d6-feedback', 'error', 'Aún no es correcto. Enciende la linterna UV, muévela sobre la pulsera y observa con atención las letras y la frase revelada.');
+        }
+      };
+      d6Btn.addEventListener('click', doValidateD6);
+      [d6Sigla, d6Portal].forEach(el => el.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doValidateD6(); } }));
+    }
+
+    /* ---------- ESCENA 8: PORTAL v4.3 ---------- */
+    function renderScene8Portal(container) {
+      const consigne = 'Completa la oración que actualiza la directiva de MINERVA a la versión 4.3. Elige la preposición o expresión que mejor refleje el rol del museo junto a la comunidad y justifica tu decisión.';
+      container.innerHTML = `
+        <div class="scene-header">
+          <div>
+            <span class="scene-kicker">Escena 8 · Actualización del Sistema</span>
+            <h2 class="scene-title">Directiva v4.3 — El Portal</h2>
+          </div>
+          <button type="button" class="btn-listen" data-speak-target="d8-consigne">🔊 Escuchar consigna</button>
+        </div>
+        <div class="museum-plaque"><p id="d8-consigne" class="tts-block" data-tts-text="${consigne}" style="margin:0;"></p></div>
+        ${renderVideoIframeHTML({ id: 'iframe-video-portal', title: 'Cierre — El Portal v4.3', badge: 'VIDEO 03 · CIERRE', videoUrl: GameState.videoPortalUrl })}
+        <div class="museum-plaque" style="margin-top:1rem;">
+          <p style="margin:0 0 0.75rem;font-size:1rem;">Un museo debe abrirse <strong>__________</strong> la comunidad.</p>
+          <div class="flex-row">
+            ${['CON','PARA','JUNTO A','DESDE'].map(opt => `
+              <label style="display:inline-flex;align-items:center;gap:0.4rem;padding:0.45rem 0.8rem;background:#0f172a;border:2px solid #334155;border-radius:8px;cursor:pointer;">
+                <input type="radio" name="d8-word" value="${opt}" ${GameState.finalWord===opt?'checked':''} />
+                <span>${opt}</span>
+              </label>
+            `).join('')}
+          </div>
+          <label for="d8-just" style="display:block;font-weight:600;margin:0.85rem 0 0.35rem;">Justificación pedagógica (mínimo 15 caracteres):</label>
+          <textarea id="d8-just" class="textarea-field" rows="3" placeholder="Explica brevemente...">${GameState.finalJustification || ''}</textarea>
+          <div class="mt-2 flex-row" style="justify-content:flex-end;">
+            <button type="button" class="btn btn-primary" id="btn-validate-d8">Confirmar Directiva v4.3</button>
+          </div>
+        </div>
+        <div id="d8-feedback" class="feedback-banner" role="alert"></div>
+      `;
+      container.querySelectorAll('input[name="d8-word"]').forEach(radio => {
+        radio.addEventListener('change', () => { if (radio.checked) GameState.finalWord = radio.value; });
+      });
+      const justEl = document.getElementById('d8-just');
+      justEl.addEventListener('input', () => { GameState.finalJustification = justEl.value; });
+      document.getElementById('btn-validate-d8').addEventListener('click', () => {
+        const just = (justEl.value || '').trim();
+        if (just.length < 15) {
+          showTokenizedFeedback('d8-feedback', 'error', 'La justificación debe tener al menos 15 caracteres.');
+          return;
+        }
+        GameState.finalJustification = just;
+        announceChallengeCompletion(7, 'Directiva v4.3');
+        showTokenizedFeedback('d8-feedback', 'success', '¡Directiva v4.3 confirmada! Han demostrado criterio humano. Puertas abiertas.');
+        showNextSceneAction(container, 9, 'Ver informe final');
+      });
+    }
+
+    /* ---------- ESCENA 9: INFORME FINAL ---------- */
+    function renderScene9Report(container) {
+      const consigne = 'Completa las dos preguntas de reflexión pedagógica. Puedes descargar el informe en PDF o escucharlo.';
+      container.innerHTML = `
+        <div class="scene-header">
+          <div>
+            <span class="scene-kicker">Escena 9 · Informe Final</span>
+            <h2 class="scene-title">Ticket de Salida y Reflexión</h2>
+          </div>
+          <button type="button" class="btn-listen" data-speak-target="d9-consigne">🔊 Escuchar consigna</button>
+        </div>
+        <div class="museum-plaque"><p id="d9-consigne" class="tts-block" data-tts-text="${consigne}" style="margin:0;"></p></div>
+        <div class="museum-plaque" style="margin-top:1rem;">
+          <label for="d9-r1" style="display:block;font-weight:600;margin-bottom:0.35rem;">1. ¿Qué aprendieron sobre el trabajo cooperativo en esta misión?</label>
+          <textarea id="d9-r1" class="textarea-field" rows="3" placeholder="Tu reflexión...">${GameState.reflection1 || ''}</textarea>
+          <label for="d9-r2" style="display:block;font-weight:600;margin:0.85rem 0 0.35rem;">2. ¿Cómo aplicarían el Diseño Universal para el Aprendizaje (DUA) en su aula?</label>
+          <textarea id="d9-r2" class="textarea-field" rows="3" placeholder="Tu reflexión...">${GameState.reflection2 || ''}</textarea>
+          <div class="mt-2 flex-row" style="justify-content:flex-end;gap:0.5rem;">
+            <button type="button" class="btn btn-secondary" id="btn-print-report">🖨️ Descargar PDF</button>
+            <button type="button" class="btn btn-primary" id="btn-reset-game">🔄 Reiniciar Experiencia</button>
+          </div>
+        </div>
+        <div class="museum-plaque" style="margin-top:1rem;">
+          <h3 style="margin-top:0;">📋 Resumen de la misión</h3>
+          <p><strong>Equipo:</strong> ${GameState.teamName}</p>
+          <p><strong>Pulsera:</strong> ${GameState.wristband.name} (${GameState.wristband.code})</p>
+          <p><strong>Tiempo total de misión:</strong> ${formatDurationSpeech(GameState.elapsedSeconds)}</p>
+          <p><strong>Fichas de autonomía usadas:</strong> ${GameState.tokensUsed} de 3</p>
+          <p><strong>Directiva final:</strong> Un museo debe abrirse ${GameState.finalWord} la comunidad.</p>
+          <p><strong>Justificación:</strong> ${GameState.finalJustification || '(pendiente)'}</p>
+        </div>
+      `;
+      document.getElementById('d9-r1').addEventListener('input', e => { GameState.reflection1 = e.target.value; });
+      document.getElementById('d9-r2').addEventListener('input', e => { GameState.reflection2 = e.target.value; });
+      document.getElementById('btn-print-report').addEventListener('click', () => window.print());
+      document.getElementById('btn-reset-game').addEventListener('click', () => {
+        if (confirm('¿Reiniciar la experiencia? Se perderá el progreso actual.')) location.reload();
+      });
+    }
+
+    /* =========================================================================
+       INICIALIZACIÓN Y EVENTOS GLOBALES
+       ========================================================================= */
+    document.getElementById('btn-listen-minerva').addEventListener('click', () => {
+      const el = document.getElementById('minerva-dialogue');
+      const btn = document.getElementById('btn-listen-minerva');
+      TTSEngine.speakBlock(el, btn, true);
+    });
+    document.getElementById('tts-play-pause').addEventListener('click', () => TTSEngine.togglePlayPause());
+    document.getElementById('tts-stop').addEventListener('click', () => TTSEngine.stop());
+    document.getElementById('tts-auto-toggle').addEventListener('click', (e) => {
+      const active = TTSEngine.toggleAutoRead();
+      e.target.setAttribute('aria-pressed', String(active));
+      e.target.textContent = `Lectura automática: ${active ? 'Activada' : 'Desactivada'}`;
+    });
+    document.getElementById('tts-rate').addEventListener('change', (e) => TTSEngine.setUserRate(e.target.value));
+    document.getElementById('tts-voice').addEventListener('change', (e) => TTSEngine.setVoice(e.target.value));
+    document.getElementById('btn-pause-timer').addEventListener('click', () => {
+      if (!GameState.timerRunning) return;
+      GameState.timerPaused = !GameState.timerPaused;
+      updateTimerHUD();
+    });
+    document.getElementById('teacher-scene-jump').addEventListener('change', (e) => goToScene(parseInt(e.target.value, 10)));
+    document.getElementById('modal-close').addEventListener('click', closeModal);
+    document.getElementById('inspect-modal').addEventListener('click', (e) => { if (e.target.id === 'inspect-modal') closeModal(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+
+    // Arranque
+    window.addEventListener('load', () => {
+      updateTimerHUD();
+      renderProgressTrack();
+      renderInventory();
+      renderHintPanel();
+      goToScene(0);
+    });
+  </script>
+</body>
+</html>
